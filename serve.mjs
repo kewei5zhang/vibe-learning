@@ -225,7 +225,8 @@ async function handle(req, res) {
 const homeData = () => ({ topics: listTopics(ROOT), models: listModels(ROOT), page: codeRev() });
 // course：打开的是哪门课的页（没有就是首页）
 function homePage(course) {
-  return localizeHtml(fs.readFileSync(path.join(HERE, 'home.html'), 'utf8').replace('__HOME_JSON__', () => embed({ ...homeData(), ...(course ? { course } : {}) })), locale());
+  // 先换译文，再放进数据（数据里自带的双花括号不能被当成译文的标记）
+  return localizeHtml(fs.readFileSync(path.join(HERE, 'home.html'), 'utf8'), locale()).replace('__HOME_JSON__', () => embed({ ...homeData(), ...(course ? { course } : {}) }));
 }
 
 // ---------- 开新项目 ----------

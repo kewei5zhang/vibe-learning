@@ -22,10 +22,11 @@ export function renderTopic(dir, locale = loadLocale(DEFAULT_LANG)) {
   // 回答格式（answer-spec.md）是中文写的。别的语言在它后面补一段「语言说明」，改掉里面和中文有关的几条
   const spec = fs.readFileSync(path.join(HERE, 'answer-spec.md'), 'utf8') + (locale.prompt.specNote ? '\n\n' + locale.prompt.specNote : '');
   const template = fs.readFileSync(path.join(HERE, 'template.html'), 'utf8');
-  return '<!DOCTYPE html>\n<html lang="' + escapeHtml(locale.lang) + '">\n' + localizeHtml(template
+  // 先换译文，再放进这个项目的数据：数据里自己带的双花括号（比如在学 Vue、Helm）不能被当成译文的标记
+  return '<!DOCTYPE html>\n<html lang="' + escapeHtml(locale.lang) + '">\n' + localizeHtml(template, locale)
     .replace('__TITLE__', () => escapeHtml(topic.title || 'Vibe Learning'))
     .replace('__TOPIC_JSON__', () => embed(topic))
-    .replace('__SPEC_JSON__', () => embed(spec)), locale) + '\n</html>\n';
+    .replace('__SPEC_JSON__', () => embed(spec)) + '\n</html>\n';
 }
 
 // 页面代码最后改动的时间：模板或回答格式改了，开着的页面就刷新

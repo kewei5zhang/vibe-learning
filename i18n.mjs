@@ -38,7 +38,7 @@ export function loadLocale(lang) {
 // 取译文的函数。页面里也用它：下面 makeT.toString() 会原样放进页面，所以只能用语言自带的东西
 export function makeT(locale) {
   const f = (key, vars) => {
-    let s = locale.ui[key];
+    let s = Object.prototype.hasOwnProperty.call(locale.ui, key) ? locale.ui[key] : undefined;
     if (s === undefined) s = key.indexOf('|') > 0 ? key.slice(key.indexOf('|') + 1) : key;
     if (s && typeof s === 'object') s = s[new Intl.PluralRules(locale.lang).select(Number(vars && vars.n))] || s.other;
     return vars ? s.replace(/\{(\w+)\}/g, (m, n) => (n in vars ? vars[n] : m)) : s;

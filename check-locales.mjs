@@ -3,7 +3,8 @@
 // 用法：node check-locales.mjs          有问题时退出码是 1
 import fs from 'node:fs';
 import path from 'node:path';
-import { HERE } from './render.mjs';
+import os from 'node:os';
+import { HERE, renderTopic } from './render.mjs';
 import { DEFAULT_LANG, languages, loadLocale, makeT } from './i18n.mjs';
 
 const used = new Set();
@@ -31,5 +32,16 @@ const T = makeT({ lang: 'en', ui: { '{n} 个': { one: '{n} item', other: '{n} it
 const eq = (a, b) => { if (a !== b) problems.push(`makeT：要 ${JSON.stringify(b)}，得到 ${JSON.stringify(a)}`); };
 eq(T('{n} 个', { n: 1 }), '1 item'); eq(T('{n} 个', { n: 2 }), '2 items'); eq(T('图|对比'), 'contrast');
 eq(makeT({ lang: 'zh-CN', ui: {} })('图|对比'), '对比'); eq(makeT({ lang: 'zh-CN', ui: {} })('第 {n} 集', { n: 3 }), '第 3 集'); eq(T('x {a}', { a: '$&' }), 'y $&');
+// 项目数据里自带双花括号（比如在学 Vue）：原样留着，不能被当成译文的标记
+{
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vl-locales-')), 'vue');
+  fs.mkdirSync(dir);
+  const title = 'Vue {{ user.name }} and {{"a":1}}';
+  fs.writeFileSync(path.join(dir, 'topic.json'), JSON.stringify({ schema: 2, slug: 'vue', title }));
+  for (const lang of languages()) {
+    try { const m = renderTopic(dir, loadLocale(lang)).match(/id="topic-data">(.*?)<\/script>/s); if (JSON.parse(m[1]).title !== title) problems.push(`${lang}：项目里的双花括号被改了`); } catch (e) { problems.push(`${lang}：项目里有双花括号时页面坏了：${e.message}`); }
+  }
+  fs.rmSync(path.dirname(dir), { recursive: true });
+}
 if (problems.length) { console.error(problems.map((p) => '- ' + p).join('\n')); process.exit(1); }
 console.log(`多语言没问题：${used.size} 句，${languages().join('、')}。`);
