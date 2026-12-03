@@ -16,10 +16,14 @@ import os from 'node:os';
 import readline from 'node:readline';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolveLang, loadLocale, makeT, localizeHtml } from './i18n.mjs';
 import { HERE, SLUG, embed, renderTopic, codeRev, listTopics, listModels } from './render.mjs';
 
 // 数据目录和端口：环境变量 VIBE_LEARNING_HOME、VIBE_LEARNING_PORT 可以换（VISUAL_LEARNING_* 是旧名字，也认）
 const ROOT = process.env.VIBE_LEARNING_HOME || process.env.VISUAL_LEARNING_HOME || path.join(os.homedir(), '.vibe-learning');
+// 语言：每次现读（环境变量 VIBE_LEARNING_LANG，或数据目录 settings.json 的 lang），改了不用重启服务
+const locale = () => loadLocale(resolveLang(ROOT));
+const i18n = (key, vars) => makeT(locale())(key, vars);
 const PORT = Number(process.env.VIBE_LEARNING_PORT || process.env.VISUAL_LEARNING_PORT) || 4178;
 const HOST = '127.0.0.1';
 const BASE = `http://${HOST}:${PORT}`;
@@ -36,8 +40,7 @@ const COLS = ['qa'];
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const MAX_BODY = 1 << 20;
 const MAX_FILE = 512 * 1024;
-// 学习者是谁：数据目录下 profile.json 的 learner；没写就用这个
-const DEFAULT_LEARNER = '没有特别说明。当他从零学起：讲真概念、真术语，每个术语紧跟一句大白话；图上的字写成完整的话，不用暗号式的缩写。';
+// 学习者是谁：数据目录下 profile.json 的 learner；没写就用 locales/<语言>.json 里 prompt.learner
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const cmd = process.argv[2] ?? '';
@@ -58,12 +61,12 @@ async function status() {
 
 async function open(slug) {
   if (slug && (!SLUG.test(slug) || !fs.existsSync(path.join(ROOT, slug, 'topic.json')))) {
-    console.error(`没有这个学习项目：${path.join(ROOT, slug)}`);
+    console.error(i18n('没有这个学习项目：{path}', { path: path.join(ROOT, slug) }));
     process.exit(1);
   }
   let st = await status();
   if (st === 'other') {
-    console.error(`端口 ${PORT} 被别的程序占用了。可以用环境变量 VIBE_LEARNING_PORT 换一个端口。`);
+    console.error(i18n('端口 {port} 被别的程序占用了。可以用环境变量 VIBE_LEARNING_PORT 换一个端口。', { port: PORT }));
     process.exit(1);
   }
   if (st && (st.app !== APP || st.code !== CODE)) {
@@ -79,24 +82,24 @@ async function open(slug) {
       st = await status();
     }
     if (!st || st === 'other') {
-      console.error(`服务没能启动，看日志：${LOG_FILE}`);
+      console.error(i18n('服务没能启动，看日志：{file}', { file: LOG_FILE }));
       process.exit(1);
     }
   }
   const url = BASE + '/' + (slug ? slug + '/' : '');
   execFile(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], () => {});
-  console.log(`Vibe Learning：${url}`);
+  console.log(i18n('Vibe Learning：{url}', { url }));
 }
 
 async function stop(quiet) {
   const st = await status();
   if (!st || st === 'other') {
-    if (!quiet) console.log('服务没在运行。');
+    if (!quiet) console.log(i18n('服务没在运行。'));
     return;
   }
   try { process.kill(st.pid); } catch { /* 已经退出 */ }
   for (let i = 0; i < 30 && (await status()); i++) await sleep(100);
-  if (!quiet) console.log('服务已关闭。');
+  if (!quiet) console.log(i18n('服务已关闭。'));
 }
 
 // ---------- 服务 ----------
@@ -152,7 +155,7 @@ async function handle(req, res) {
       res.writeHead(302, { Location: '/' + slug + '/' + url.search });
       return res.end();
     }
-    return html(res, renderTopic(dir));
+    return html(res, renderTopic(dir, locale()));
   }
   // 课程项目：截图在项目的 media/ 里；视频是 topic.json 里 course.video 写的那一个文件
   if (req.method === 'GET' && parts[1] === 'media' && parts.length === 3) return sendMedia(req, res, dir, parts[2]);
@@ -222,7 +225,7 @@ async function handle(req, res) {
 const homeData = () => ({ topics: listTopics(ROOT), models: listModels(ROOT), page: codeRev() });
 // course：打开的是哪门课的页（没有就是首页）
 function homePage(course) {
-  return fs.readFileSync(path.join(HERE, 'home.html'), 'utf8').replace('__HOME_JSON__', () => embed({ ...homeData(), ...(course ? { course } : {}) }));
+  return localizeHtml(fs.readFileSync(path.join(HERE, 'home.html'), 'utf8').replace('__HOME_JSON__', () => embed({ ...homeData(), ...(course ? { course } : {}) })), locale());
 }
 
 // ---------- 开新项目 ----------
@@ -277,7 +280,7 @@ function deleteTopic(res, slug) {
 
 function learner() {
   const p = readJson(path.join(ROOT, 'profile.json'));
-  return typeof p?.learner === 'string' && p.learner.trim() ? p.learner.trim() : DEFAULT_LEARNER;
+  return typeof p?.learner === 'string' && p.learner.trim() ? p.learner.trim() : locale().prompt.learner;
 }
 
 async function prepareTopic(dir, q) {
@@ -465,7 +468,7 @@ async function ask(req, res, dir) {
 // tools：learn（回答问题：能读、能搜、能上网查，只能往 files/ 里写）、research（开题：能读、能上网查，不写）、none。
 // 读：默认只读得到这个项目的文件夹（工作目录）和 sources 里写的路径（--add-dir）；settings.json 里 readAnywhere 为 true 时整台电脑都能读
 // 返回 { done: Promise<{ text, model } 或 { error, message, text }>, kill }
-const SYSTEM = '你在学习者自己电脑上的学习页面里当导师。回答格式、规则和材料都在用户消息里，严格照着做。';
+// system 提示、没读权限时的提醒：在 locales/<语言>.json 的 prompt 里，回答用什么语言也是在那里说的
 // 只有一档：Opus，思考力度 high。xhigh 一个回答常要一到四分钟；medium 和 low 快不了多少，还常把 JSON 写坏，页面就丢字丢图
 const CLAUDE_MODEL = 'opus';
 const CLAUDE_EFFORT = 'high';
@@ -476,7 +479,6 @@ const CLAUDE_TOOLS = {
   research: ['Read,Grep,Glob,WebSearch,WebFetch', 'WebSearch,WebFetch'],
 };
 const READ_ANYWHERE = 'Read,Grep,Glob';
-const NARROW = '\n\n这台电脑上，你只读得到这个学习项目的文件夹，和材料里列出的资料路径，别处的文件读不到。学习者想让你读他电脑上别的文件，可以在 Claude Code 里说「让 Vibe Learning 能读我电脑上的文件」。';
 // 数据目录下的 settings.json：{ "readAnywhere": true } 让页面上的 AI 能读整台电脑的文件
 function settings() {
   const s = readJson(path.join(ROOT, 'settings.json'));
@@ -514,7 +516,7 @@ function startAgent({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
   const child = spawn('claude', [
     '-p', '--safe-mode', '--tools', t ? t[0] : '', ...access,
     '--strict-mcp-config', '--no-session-persistence',
-    '--model', CLAUDE_MODEL, '--effort', CLAUDE_EFFORT, '--system-prompt', SYSTEM + (t && !wide ? NARROW : ''),
+    '--model', CLAUDE_MODEL, '--effort', CLAUDE_EFFORT, '--system-prompt', locale().prompt.system + (t && !wide ? locale().prompt.narrow : ''),
     '--output-format', 'stream-json', '--include-partial-messages', '--verbose',
   ], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let text = '';
@@ -556,13 +558,13 @@ function toolStatus(name, input) {
   const i = input ?? {};
   const base = (f) => String(f ?? '').split('/').filter(Boolean).pop() ?? '';
   const cut = (v) => { const t = String(v ?? ''); return t.length > 40 ? t.slice(0, 40) + '…' : t; };
-  if (name === 'Read') return '在读 ' + base(i.file_path);
-  if (name === 'Grep') return '在搜「' + cut(i.pattern) + '」';
-  if (name === 'Glob') return '在找文件 ' + cut(i.pattern);
-  if (name === 'WebSearch') return '在网上搜「' + cut(i.query) + '」';
-  if (name === 'WebFetch') { try { return '在看网页 ' + new URL(i.url).host; } catch { return '在看网页'; } }
-  if (name === 'Write' || name === 'Edit') return '在存 ' + base(i.file_path);
-  return '在查资料';
+  if (name === 'Read') return i18n('在读 ') + base(i.file_path);
+  if (name === 'Grep') return i18n('在搜「') + cut(i.pattern) + i18n('」');
+  if (name === 'Glob') return i18n('在找文件 ') + cut(i.pattern);
+  if (name === 'WebSearch') return i18n('在网上搜「') + cut(i.query) + i18n('」');
+  if (name === 'WebFetch') { try { return i18n('在看网页 ') + new URL(i.url).host; } catch { return i18n('在看网页'); } }
+  if (name === 'Write' || name === 'Edit') return i18n('在存 ') + base(i.file_path);
+  return i18n('在查资料');
 }
 
 // 页面发来的是多轮对话；命令行只收一段文字，拼起来

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="__LANG__">
 <title>Vibe Learning</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -113,16 +113,17 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   <header class="course-head" id="course-head" hidden></header>
   <h1 id="home-title">Vibe Learning</h1>
   <form class="ask-row" id="new">
-    <label for="q" hidden>想学什么</label>
-    <textarea id="q" rows="1" placeholder="想学什么？" autofocus></textarea>
-    <button type="submit" class="send" id="go" title="开始（Enter）" aria-label="开始"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <label for="q" hidden>{{想学什么}}</label>
+    <textarea id="q" rows="1" placeholder="{{想学什么？}}" autofocus></textarea>
+    <button type="submit" class="send" id="go" title="{{开始（Enter）}}" aria-label="{{开始}}"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </form>
   <div class="starters" id="starters" hidden></div>
   <p class="status" id="status" hidden></p>
-  <div id="projects" hidden><p class="list-h">我的学习</p><div class="list" id="list"></div></div>
-  <div id="models" hidden><p class="list-h">思维模型</p><div class="mlist" id="mlist"></div></div>
+  <div id="projects" hidden><p class="list-h">{{我的学习}}</p><div class="list" id="list"></div></div>
+  <div id="models" hidden><p class="list-h">{{思维模型}}</p><div class="mlist" id="mlist"></div></div>
 </main>
 <script src="/_vendor/purify.min.js"></script>
+<!--I18N-->
 <script type="application/json" id="home-data">__HOME_JSON__</script>
 <script>
 (() => {
@@ -137,22 +138,22 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     const t = Date.parse(iso);
     if (!t) return '';
     const s = (Date.now() - t) / 1000;
-    if (s < 60) return '刚刚';
-    if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
-    if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
-    if (s < 2 * 86400) return '昨天';
+    if (s < 60) return i18n('刚刚');
+    if (s < 3600) return i18n('{n} 分钟前', { n: Math.floor(s / 60) });
+    if (s < 86400) return i18n('{n} 小时前', { n: Math.floor(s / 3600) });
+    if (s < 2 * 86400) return i18n('昨天');
     const d = new Date(t);
-    return (d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + ' 年 ') + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+    return (() => { const v = { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), mon: d.toLocaleDateString(i18n.lang, { month: 'short' }) }; return d.getFullYear() === new Date().getFullYear() ? i18n('{m}月{d}日', v) : i18n('{y}年{m}月{d}日', v); })();
   }
   // 一个项目一张卡片，右下角能删（课程那张叠起来的卡片不能删）
   const card = (t) => '<div class="pw"><a class="proj" href="/' + encodeURIComponent(t.slug) + '/"><b>' + esc(t.title) + '</b><p>' + esc(t.last || t.scope) + '</p><span>' +
-    [t.count ? t.count + ' 个问题' : '', t.preparing ? '正在准备' : '', ago(t.at)].filter(Boolean).join(' · ') + '</span></a>' +
+    [t.count ? i18n('{n} 个问题', { n: t.count }) : '', t.preparing ? i18n('正在准备') : '', ago(t.at)].filter(Boolean).join(' · ') + '</span></a>' +
     '<button type="button" class="pdel' + (delArm === t.slug ? ' arm' : '') + '" data-del="' + esc(t.slug) + '"' + (deleting.has(t.slug) ? ' disabled' : '') + '>' + delLabel(t.slug) + '</button></div>';
   // 删除要点两下：第一下变成「确定删除」，再点才删；点到别处、过 5 秒就恢复。按项目记着，每隔几秒重画列表也还在
   let delArm = null;
   let delTimer = 0;
   const deleting = new Set();
-  const delLabel = (slug) => (deleting.has(slug) ? '正在删除' : delArm === slug ? '确定删除' : '删除');
+  const delLabel = (slug) => (deleting.has(slug) ? i18n('正在删除') : delArm === slug ? i18n('确定删除') : i18n('删除'));
   function arm(slug) {
     clearTimeout(delTimer);
     delArm = slug;
@@ -170,7 +171,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       data.models = (data.models || []).filter((m) => m.slug !== slug);
       say('');
     } catch {
-      say(location.protocol === 'file:' ? '没连上本机服务。' : '没删掉，再试一次。');
+      say(location.protocol === 'file:' ? i18n('没连上本机服务。') : i18n('没删掉，再试一次。'));
     }
     deleting.delete(slug);
     render();
@@ -188,7 +189,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   // 几集加起来多长：「2:02:28」这样的时长相加，按小时说
   function hours(ls) {
     const sec = ls.reduce((n, t) => { const p = String(t.course.duration || '').split(':').map(Number); return n + (p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : 0); }, 0);
-    return sec ? '约 ' + Math.round(sec / 3600) + ' 小时' : '';
+    return sec ? i18n('约 {n} 小时', { n: Math.round(sec / 3600) }) : '';
   }
   function render() {
     const ts = data.topics || [];
@@ -210,7 +211,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       const ls = it.lessons;
       const n = asked(ls);
       return '<a class="proj stack" href="' + courseUrl(it.group) + '"><b>' + esc(it.group.name) + '</b><p>' + esc(it.group.teacher) + '</p><span>' +
-        [ls.length + ' 集', n ? n + ' 个问题' : '', ago(ls[0].at)].filter(Boolean).join(' · ') + '</span></a>';
+        [i18n('{n} 集', { n: ls.length }), n ? i18n('{n} 个问题', { n }) : '', ago(ls[0].at)].filter(Boolean).join(' · ') + '</span></a>';
     }).join('');
   }
   // 一门课的页：按第几集排，一集一张卡片
@@ -223,12 +224,12 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     $('new').hidden = true;
     $('models').hidden = true;
     $('course-head').hidden = false;
-    $('course-head').innerHTML = '<a class="back" href="/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>我的学习</a>' +
-      '<h1>' + esc(c.name) + '</h1><p>' + [c.teacher, ls.length ? ls.length + ' 集' : '', hours(ls)].filter(Boolean).map(esc).join(' · ') + '</p>';
+    $('course-head').innerHTML = i18n('<a class="back" href="/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>我的学习</a>') +
+      '<h1>' + esc(c.name) + '</h1><p>' + [c.teacher, ls.length ? i18n('{n} 集', { n: ls.length }) : '', hours(ls)].filter(Boolean).map(esc).join(' · ') + '</p>';
     $('projects').hidden = false;
     $('projects').querySelector('.list-h').hidden = true;
-    $('list').innerHTML = ls.length ? ls.map((t) => '<a class="proj" href="/' + encodeURIComponent(t.slug) + '/"><small>' + esc(['第 ' + t.course.no + ' 集', t.course.duration.replace(/:\d\d$/, '')].filter(Boolean).join(' · ')) + '</small><b>' + esc(t.title.replace(/^[A-Za-z]+\d+\s+/, '')) + '</b><p>' + esc(t.scope) + '</p><span>' +
-      [t.count ? t.count + ' 个问题' : '', ago(t.at)].filter(Boolean).join(' · ') + '</span></a>').join('') : '<p class="status">这门课还没有内容。</p>';
+    $('list').innerHTML = ls.length ? ls.map((t) => '<a class="proj" href="/' + encodeURIComponent(t.slug) + '/"><small>' + esc([i18n('第 {n} 集', { n: t.course.no }), t.course.duration.replace(/:\d\d$/, '')].filter(Boolean).join(' · ')) + '</small><b>' + esc(t.title.replace(/^[A-Za-z]+\d+\s+/, '')) + '</b><p>' + esc(t.scope) + '</p><span>' +
+      [t.count ? i18n('{n} 个问题', { n: t.count }) : '', ago(t.at)].filter(Boolean).join(' · ') + '</span></a>').join('') : '<p class="status">' + i18n('这门课还没有内容。') + '</p>';
   }
   render();
 
@@ -263,7 +264,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     modelSig = sig;
     $('models').hidden = !ms.length;
     $('mlist').innerHTML = ms.map((m) => '<a class="model" href="/' + encodeURIComponent(m.slug) + '/#t=' + encodeURIComponent(m.thread) + '&q=' + encodeURIComponent(m.qa) + '&i=' + m.i + '" title="' + esc(m.alt) + '">' +
-      '<div class="dw">' + drawing(m.svg) + '</div><b>' + esc(m.title || '思维模型') + '</b><span>' + [esc(m.project), ago(m.at)].filter(Boolean).join(' · ') + '</span></a>').join('');
+      '<div class="dw">' + drawing(m.svg) + '</div><b>' + esc(m.title || i18n('思维模型')) + '</b><span>' + [esc(m.project), ago(m.at)].filter(Boolean).join(' · ') + '</span></a>').join('');
     fixIds($('mlist'));
   }
   if (!data.course) renderModels();
@@ -276,7 +277,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   });
   $('new').addEventListener('submit', (e) => { e.preventDefault(); start(); });
   // 起步的问题：点一个，填进输入框，直接开始
-  const STARTERS = ['飞机为什么能飞起来？', '大模型是怎么一个字一个字写出回答的？', '复利是怎么让钱越滚越多的？'];
+  const STARTERS = [i18n('飞机为什么能飞起来？'), i18n('大模型是怎么一个字一个字写出回答的？'), i18n('复利是怎么让钱越滚越多的？')];
   $('starters').innerHTML = STARTERS.map((t) => '<button type="button">' + esc(t) + '</button>').join('');
   $('starters').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -301,7 +302,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       if (!r.ok || !j.slug) throw new Error(j.error || 'new');
       location.href = '/' + encodeURIComponent(j.slug) + '/?ask=' + encodeURIComponent(text);
     } catch {
-      say(location.protocol === 'file:' ? '没连上本机服务。' : '没开成，再试一次。');
+      say(location.protocol === 'file:' ? i18n('没连上本机服务。') : i18n('没开成，再试一次。'));
       busy = false;
       $('go').disabled = false;
     }

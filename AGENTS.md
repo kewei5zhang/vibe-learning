@@ -52,6 +52,14 @@
 
 服务固定在 `127.0.0.1:4178`（`VIBE_LEARNING_PORT` 可改），数据目录 `~/.vibe-learning/`（`VIBE_LEARNING_HOME` 可改），见 `schema.md`。`serve.mjs`、`render.mjs` 改过以后再运行 `node serve.mjs`，会自动重启服务；`template.html`、`home.html`、`answer-spec.md` 改了不用重启，开着的页面两秒内自己刷新。
 
+## 多语言
+
+- 界面文字和给 AI 的语言设置都在 `locales/<语言>.json`：`zh-CN`（默认）和 `en`。语言怎么选：环境变量 `VIBE_LEARNING_LANG`，其次数据目录 `settings.json` 的 `lang`；每次打开页面现读，改了刷新就行。机制在 `i18n.mjs`。
+- 代码里的中文原文就是键：`template.html`、`home.html`、`serve.mjs` 里写 `i18n('想学什么？')`，`zh-CN.json` 的 `ui` 留空（找不到的键原样显示），`en.json` 把它对到英文。带数字、名字的写 `i18n('第 {n} 集', { n })`；单复数在译文里写 `{ "one": …, "other": … }`；同一句中文要译成不同的话，键写成 `上下文|中文`。静态 HTML 里写 `{{中文}}`，开页面时换成译文。
+- 给 AI 的话（`answer-spec.md`、`topic-spec.md`、`buildPrompt()` 里的几段）一直是中文，模型读得懂。别的语言靠 `prompt.system`（回答用什么语言）、`prompt.learner`、`prompt.narrow`，和 `prompt.specNote`（接在 `answer-spec.md` 后面，改掉里面「一个汉字宽约等于字号」「用中文文件名」这类只对中文成立的话）。给 AI 的话里的中文不要包进 `i18n()`。
+- 加了新的界面文字，就在 `en.json` 里补译文，再跑 `node check-locales.mjs`（查缺的、多的、对不上的 `{名字}`）。`check.mjs` 用环境变量 `VIBE_LEARNING_LANG` 选语言，两种语言各跑一遍。
+- 还没翻成英文的：安装脚本（`install.sh`、`setup.mjs`、`mac/`）、README 和 `docs/`、`console.warn` 和日志。
+
 ## 改东西
 
 - 对页面有意见，改 `template.html`；要改回答格式，改 `answer-spec.md`；改了数据结构，同时改 `schema.md`。改完对每个项目跑 `check.mjs`，有新交互就在 `check.mjs` 里加一项检查，并确认改之前的版本过不了这项检查。
