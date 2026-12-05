@@ -76,7 +76,7 @@ const fixture = {
 // 两条备注：一条从样例回答的开头长出来、里面追问过一次；另一条是备注的备注
 const notes = [
   { id: 'zz-n1', at: '9999-01-02T00:00:00Z', q: '备注里的第一个问题，问得比较长一点看看卡片里怎么换行', thread: 'zz-t1', anchor: { qa: 'zz-check', start: 0, end: 5, text: '一句话回答' },
-    blocks: [{ t: 'text', md: '备注卡片里的回答，一两句。' }, { t: 'view', kind: 'compare', items: [{ name: '方案一' }, { name: '方案二' }], rows: [{ aspect: '改了什么', values: ['一个网址', '两个端口'] }] }] },
+    blocks: [{ t: 'text', md: '备注卡片里的回答，一两句。' }, { t: 'view', kind: 'compare', items: [{ name: '方案一' }, { name: '方案二' }], rows: [{ aspect: '改了什么', values: ['一个网址', '两个端口'] }] }, { t: 'next', items: [{ kind: 'ask', label: '备注里不该出现', q: '？' }] }] },
   { id: 'zz-n2', at: '9999-01-03T00:00:00Z', q: '在备注里追问', thread: 'zz-t1', blocks: [{ t: 'text', md: '追问的回答。' }, { t: 'view', kind: 'flow', actors: [{ id: 'a', name: '浏览器' }, { id: 'b', name: '家里的路由器' }], steps: [{ title: '交给路由器', from: 'a', to: 'b' }, { title: '查路由表', at: 'b' }] },
     { t: 'view', kind: 'steps', title: '卡片里边讲边画', alt: '两页，话在图里', steps: [{ say: '卡片第一页' }, { say: '卡片第二页' }], svg: '<svg viewBox="0 0 300 80"><g data-say="1"><text x="10" y="30">卡片第一页</text></g><g data-say="2"><text x="10" y="60">卡片第二页</text></g></svg>' }] },
   { id: 'zz-n3', at: '9999-01-04T00:00:00Z', q: '备注的备注', thread: 'zz-t2', anchor: { qa: 'zz-n1', start: 0, end: 4, text: '备注卡片' }, blocks: [{ t: 'text', md: '更深一层。' }] },
@@ -215,13 +215,18 @@ const runner = `<script>
       const c = window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'rm-rf' }, { kind: 'ask', label: 'a' }, { kind: 'action', label: 'ok', action: 'record', args: { title: 't', evil: 'x' } }, { kind: 'ask', label: 'b', q: 'q' }, { kind: 'ask', label: 'c', q: 'q' }, { kind: 'ask', label: 'd', q: 'q' }] });
       if (!c || c.items.length !== 3 || c.items.some((it) => it.action === 'rm-rf') || 'evil' in c.items[0].args || c.items[0].args.note !== '') out.push({ where: '接下来', kind: '洗 next：没登记的动作、多余的参数或第四项没被去掉', detail: JSON.stringify(c) });
       if (window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'rm-rf' }] })) out.push({ where: '接下来', kind: '只剩没登记的动作时，这一块应该整个丢掉', detail: '' });
+      // 点之前就看得到要交给动作的参数；侧栏的备注卡片里不放 next
+      if (!/样例/.test(nx[2].textContent) || !/一句话/.test(nx[2].textContent)) out.push({ where: '接下来', kind: '动作按钮上没显示要交给动作的参数', detail: nx[2].textContent });
+      if (document.querySelector('#rail .card .next')) out.push({ where: '接下来', kind: '侧栏的备注卡片里不该有接下来', detail: '' });
+      window.__VL_NX = nx[2].dataset.nx;
       window.fetch = async (u, init) => { window.__VL_ACT = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, note: 'MUL-1', url: 'https://multica.example/MUL-1' }) }; };
       nx[2].click();
     },
     () => {
       const b = document.querySelector('#main .qa[data-qa="zz-check"] .next .nx.act');
       const a = window.__VL_ACT;
-      if (!a || a.u !== 'api/act' || a.body.action !== 'record' || a.body.qa !== 'zz-check' || a.body.args.title !== '样例') out.push({ where: '接下来', kind: '点动作按钮，发给服务的不对', detail: JSON.stringify(a) });
+      const [wq, wb, wi] = String(window.__VL_NX).split(':');
+      if (!a || a.u !== 'api/act' || a.body.qa !== wq || a.body.block !== +wb || a.body.item !== +wi || Object.keys(a.body).length !== 3) out.push({ where: '接下来', kind: '点动作按钮，只该告诉服务是哪个问答的第几块的第几项', detail: JSON.stringify(a) });
       if (!b || !b.classList.contains('done') || !b.disabled || !b.querySelector('a[href="https://multica.example/MUL-1"]')) out.push({ where: '接下来', kind: '动作做完以后，按钮没变成做过了、没带结果的链接', detail: b ? b.outerHTML.slice(0, 160) : '' });
       if (document.querySelector('#main .next-h').textContent !== i18n('接下来')) out.push({ where: '接下来', kind: '标题不对', detail: '' });
     },

@@ -182,6 +182,8 @@ button.trail-i:hover { color: var(--accent); }
 .nx.main { border-color: var(--accent); background: var(--accent-soft); }
 .nx.act::before { content: '＋ '; color: var(--accent); }
 .nx small { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 2px; }
+.nx small.nxa { color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nx small.nxa b { color: var(--ink-3); font-weight: 600; }
 .nx.busy { opacity: .6; cursor: progress; }
 .nx.done { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); cursor: default; }
 .nx.done::before { content: '✓ '; }
@@ -872,7 +874,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         const done = it.done && typeof it.done === 'object' ? it.done : null;
         const cls = 'nx' + (n === 0 ? ' main' : '') + (it.kind === 'action' ? ' act' : '') + (busy ? ' busy' : '') + (done ? ' done' : '');
         const note = done ? (done.url && /^https?:\/\//.test(done.url) ? '<small><a href="' + esc(done.url) + '" target="_blank" rel="noopener">' + esc(done.note || done.url) + '</a></small>' : done.note ? '<small>' + esc(done.note) + '</small>' : '') : '';
-        return '<button type="button" class="' + cls + '" data-nx="' + esc(id) + '"' + (busy || done ? ' disabled' : '') + '>' + esc(it.label) + note + '</button>';
+        // 点之前就让他看到：这一下会把什么交给动作（AI 写的参数值）
+        const shown = !done && it.kind === 'action' ? Object.keys(it.args || {}).filter((k) => str(it.args[k])).map((k) => '<small class="nxa"><b>' + esc(k) + '</b> ' + esc(String(it.args[k]).length > 200 ? String(it.args[k]).slice(0, 200) + '…' : it.args[k]) + '</small>').join('') : '';
+        return '<button type="button" class="' + cls + '" data-nx="' + esc(id) + '"' + (busy || done ? ' disabled' : '') + '>' + esc(it.label) + shown + note + '</button>';
       }).join('');
       return '<div class="next"><div class="next-h">' + i18n('接下来') + '</div>' + btns + '</div>';
     }
@@ -943,7 +947,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         const act = ACTIONS.find((a) => a.id === it.action);
         if (!act) continue;
         const args = {};
-        for (const k of Object.keys(act.args)) args[k] = it.args && typeof it.args === 'object' && it.args[k] != null ? String(it.args[k]).slice(0, 2000) : '';
+        for (const k of Object.keys(act.args)) args[k] = it.args && typeof it.args === 'object' && Object.hasOwn(it.args, k) && it.args[k] != null ? String(it.args[k]).slice(0, 2000) : '';
         items.push({ kind: 'action', label, action: act.id, args });
       }
     }
@@ -1189,9 +1193,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     NX_BUSY.add(id);
     renderStream();
     try {
-      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: it.action, args: it.args, qa: qa.id }) });
+      // 只说是哪个问答的第几块的第几项；动作和参数服务从存下的问答里取。成了，服务已经把结果记在问答里
+      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: qa.id, block: +bi, item: +ii }) });
       const j = await r.json().catch(() => ({}));
-      if (j && j.ok) { it.done = { at: now(), note: String(j.note || ''), url: String(j.url || '') }; await saveQA(qa); }
+      if (j && j.ok) it.done = { at: now(), note: String(j.note || ''), url: String(j.url || '') };
       else toast(i18n('没做成：') + ((j && j.error) || ''));
     } catch { toast(i18n('没做成：服务没有回应')); }
     NX_BUSY.delete(id);
@@ -1348,7 +1353,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const draft = S.draft && S.draft.t === n.t;
     const count = qs.length + (pend ? 1 : 0);
     // 卡片里的一步步的图也记着翻到哪一页，和整页里同一个回答用同一个记号
-    let body = qs.map((q) => '<div class="cq">' + esc(q.q) + '</div><div class="ca">' + arr(q.blocks).map((b, i) => keyedBlockHTML(b, q.id + ':' + i)).join('') + '</div>').join('');
+    let body = qs.map((q) => '<div class="cq">' + esc(q.q) + '</div><div class="ca">' + arr(q.blocks).filter((b) => b.t !== 'next').map((b, i) => keyedBlockHTML(b, q.id + ':' + i)).join('') + '</div>').join('');
     if (pend) body += '<div class="cq">' + esc(S.pending.q) + '</div><div class="ca" id="pending">' + pendingInner() + '</div>';
     const btns = (count > 1 ? '<span>' + i18n('{n} 条问答', { n: count }) + '</span>' : '<span></span>') +
       (draft && !pend ? i18n('<button type="button" class="linkish" data-cancel>取消</button>') : qs.length ? '<span class="card-acts">' + cpickHTML(n.t, 'cpick') + delHTML(n.t) + '</span>' : '');

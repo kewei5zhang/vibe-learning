@@ -469,22 +469,39 @@ async function ask(req, res, dir) {
 }
 
 // ---------- 接下来里的动作：学习者点了，服务照他登记的 actions.json 去做（见 actions.mjs） ----------
+const ACT_BUSY = new Set();
 async function act(req, res, dir, slug) {
   const body = await readBody(req, res);
   if (body === undefined) return;
-  const action = loadActions(ROOT).find((a) => a.id === body?.action);
-  if (!action) return json(res, 404, { error: 'unknown_action' });
-  // 问题和回答从存下的问答里取，不信页面传来的
+  // 页面只说「哪个问答的第几块的第几项」；动作、参数都从存下的问答里取，不信页面传来的
   const f = ID.test(body?.qa ?? '') ? path.join(dir, 'data', 'qa', body.qa + '.json') : null;
   const qa = f ? readJson(f) : null;
   if (!qa) return json(res, 404, { error: 'unknown_qa' });
-  const topic = readJson(path.join(dir, 'topic.json')) ?? {};
-  const answer = (Array.isArray(qa.blocks) ? qa.blocks : []).filter((b) => b?.t === 'text' && typeof b.md === 'string').map((b) => b.md).join('\n\n').slice(0, 4000);
-  const args = cleanArgs(action, body.args);
-  const r = await runAction(action, { action: action.id, args, context: { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` } }, { cwd: ROOT });
-  // 留一行日志：什么时候、哪个动作、成没成（参数里的内容不写进日志）
-  console.log(`${new Date().toISOString()} action ${action.id} ${slug}/${body.qa} ${r.ok ? 'ok' : 'failed: ' + r.error}`);
-  return json(res, 200, r);
+  const block = Array.isArray(qa.blocks) ? qa.blocks[body.block] : null;
+  const item = block?.t === 'next' && Array.isArray(block.items) ? block.items[body.item] : null;
+  if (item?.kind !== 'action') return json(res, 404, { error: 'unknown_item' });
+  const action = loadActions(ROOT).find((a) => a.id === item.action);
+  if (!action) return json(res, 404, { error: 'unknown_action' });
+  // 做过的不再做；正在做的也不再做第二遍（动作可能是建 issue 这类做两遍就重复的事）
+  const key = `${slug}/${body.qa}/${body.block}/${body.item}`;
+  if (item.done) return json(res, 409, { error: 'already_done' });
+  if (ACT_BUSY.has(key)) return json(res, 409, { error: 'busy' });
+  ACT_BUSY.add(key);
+  try {
+    const topic = readJson(path.join(dir, 'topic.json')) ?? {};
+    const answer = qa.blocks.filter((b) => b?.t === 'text' && typeof b.md === 'string').map((b) => b.md).join('\n\n').slice(0, 4000);
+    const args = cleanArgs(action, item.args);
+    const r = await runAction(action, { action: action.id, args, context: { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` } }, { cwd: ROOT });
+    // 留一行日志：什么时候、哪个动作、成没成（参数里的内容不写进日志）
+    console.log(`${new Date().toISOString()} action ${action.id} ${slug}/${body.qa} ${r.ok ? 'ok' : 'failed: ' + r.error}`);
+    // 成了就记在问答里：做过了，结果是什么。重新读一遍再写，别盖掉页面这期间存的别的东西
+    if (r.ok) {
+      const cur = readJson(f);
+      const it = cur?.blocks?.[body.block]?.items?.[body.item];
+      if (it?.kind === 'action') { it.done = { at: new Date().toISOString(), note: r.note ?? '', url: r.url ?? '' }; writeJson(f, cur); }
+    }
+    return json(res, 200, r);
+  } finally { ACT_BUSY.delete(key); }
 }
 
 // ---------- 本机的 AI ----------

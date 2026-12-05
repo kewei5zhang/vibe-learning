@@ -5,6 +5,7 @@
 //   VL_MULTICA_PROJECT      issue 放进哪个项目（项目 ID）
 //   VL_MULTICA_ISSUE_URL    issue 的网址模板，{id} 换成 issue 编号，比如 https://multica.example.com/team/issues/{id}；不写就只显示编号
 //   VL_DRY_RUN=1            只打印要做的事，不建 issue
+// 命令靠服务的 PATH 找 node 和 multica：从终端启动的服务有，从「Vibe Learning」应用启动的服务用的是做应用时记下的 PATH。找不到就把 actions.json 里的 node 和下面的 multica 换成绝对路径（multica 在脚本最下面的 spawn 里）。
 // 建出来的 issue 状态是 backlog、不指派：指派给 agent 的 issue 可能马上开始跑，记一笔不该带来这个。Multica 自己会拦下重复的 issue。
 import { spawn } from 'node:child_process';
 

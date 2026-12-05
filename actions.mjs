@@ -12,7 +12,7 @@
 // } ] }
 //
 // run 有三种：
-//   command：运行 argv（不经过 shell），一份 JSON 从标准输入给它。标准输出写 {"url":"…","note":"…"} 或一句话，页面会显示。退出码不是 0 算失败。
+//   command：运行 argv（不经过 shell；靠服务的 PATH 找命令，找不到就写绝对路径），一份 JSON 从标准输入给它。超过 30 秒整组进程一起停，页面说「可能已经做了一部分」。标准输出写 {"url":"…","note":"…"} 或一句话，页面会显示。退出码不是 0 算失败。
 //   file：往 path 这个文件末尾加一行 JSON。
 //   webhook：把同一份 JSON POST 到 url。
 // 给动作的 JSON：{ action, args, context: { topic: {slug, title}, question, answer, page } }。
@@ -22,6 +22,8 @@ import { spawn } from 'node:child_process';
 
 const ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const str = (v) => typeof v === 'string' && v.trim();
+// 这些名字在每个对象上都有（继承来的），不能当参数名
+const RESERVED = new Set(['constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString']);
 const MAX_ARG = 2000;
 const MAX_OUT = 4000;
 
@@ -38,7 +40,7 @@ export function loadActions(root) {
     const ok = r && ((r.type === 'command' && Array.isArray(r.argv) && r.argv.length && r.argv.every(str)) || (r.type === 'file' && str(r.path) && path.isAbsolute(r.path)) || (r.type === 'webhook' && /^https?:\/\//.test(r.url ?? '')));
     if (!ok) continue;
     const args = {};
-    for (const [k, v] of Object.entries(a.args && typeof a.args === 'object' ? a.args : {})) if (/^[a-z][A-Za-z0-9_]{0,29}$/.test(k)) args[k] = String(v ?? '').slice(0, 200);
+    for (const [k, v] of Object.entries(a.args && typeof a.args === 'object' ? a.args : {})) if (/^[a-z][A-Za-z0-9_]{0,29}$/.test(k) && !RESERVED.has(k)) args[k] = String(v ?? '').slice(0, 200);
     out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', args, run: r });
   }
   return out;
@@ -57,11 +59,11 @@ export function actionsNote(actions) {
 // 只留动作声明过的参数，值一律是字符串、有长度上限
 export function cleanArgs(action, args) {
   const out = {};
-  for (const k of Object.keys(action.args)) out[k] = String(args && typeof args === 'object' && args[k] != null ? args[k] : '').slice(0, MAX_ARG);
+  for (const k of Object.keys(action.args)) out[k] = String(args && typeof args === 'object' && Object.hasOwn(args, k) && args[k] != null ? args[k] : '').slice(0, MAX_ARG);
   return out;
 }
 
-// 运行一个动作。返回 { ok, note, url } 或 { ok: false, error }
+// 运行一个动作。返回 { ok, note, url } 或 { ok: false, error }。超时不等于没做成：命令可能已经做了一部分，错误里这样写
 export async function runAction(action, payload, { cwd, timeoutMs = 30000 } = {}) {
   const body = JSON.stringify(payload);
   const r = action.run;
@@ -80,8 +82,12 @@ export async function runAction(action, payload, { cwd, timeoutMs = 30000 } = {}
       let err = '';
       let done = false;
       const finish = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
-      const child = spawn(r.argv[0], r.argv.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, VL_ACTION: action.id } });
-      const timer = setTimeout(() => { child.kill(); finish({ ok: false, error: 'timeout' }); }, timeoutMs);
+      // 自成一组进程：超时时整组杀掉，命令自己再起的子进程（比如 node 起的 multica）也一起停
+      const child = spawn(r.argv[0], r.argv.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: true, env: { ...process.env, VL_ACTION: action.id } });
+      const timer = setTimeout(() => {
+        try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+        finish({ ok: false, error: 'timed out after ' + Math.round(timeoutMs / 1000) + ' s; it may still have happened' });
+      }, timeoutMs);
       child.stdout.on('data', (d) => { if (out.length < MAX_OUT) out += d; });
       child.stderr.on('data', (d) => { if (err.length < MAX_OUT) err += d; });
       child.on('error', (e) => finish({ ok: false, error: e.code === 'ENOENT' ? 'command not found: ' + r.argv[0] : e.message }));
