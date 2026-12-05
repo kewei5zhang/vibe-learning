@@ -6,6 +6,7 @@
 |---|---|---|
 | `profile.json` | 学习者（可选） | `{"learner": "学习者是谁、喜欢怎么学"}`，新开的项目都带上这段；没有就用默认的 |
 | `settings.json` | 学习者（可选） | `{"lang": "en"}`：界面和回答用的语言，`zh-CN`（默认）或 `en`，环境变量 `VIBE_LEARNING_LANG` 优先。`{"readAnywhere": true}`：页面上的 AI 能读这台电脑上所有的文件。不写的话，只读得到项目自己的文件夹和 `sources` 里写的路径 |
+| `actions.json` | 学习者（可选） | 回答后面「接下来」里能点的动作（记到自己的看板之类）。格式和三种运行方式见 `actions.mjs` 开头，Multica 的例子在 `examples/`。没有这个文件就没有动作，「接下来」只剩接着问 |
 | `server.log` | 服务 | 日志 |
 | `<slug>/topic.json` | 首页开项目时服务写，后台开题再补全 | 项目名、学习者、资料在哪、底稿、起步问题 |
 | `<slug>/data/qa/<id>.json` | 页面写 | 一次问答 |
@@ -64,7 +65,12 @@
   "color": "red",                      // 可选，只在带 anchor 或 retell 的那个问答上：学习者给这一页（这条备注）标的颜色，red、pink、coral、orange、brown、sand、lime、green、mint、teal、cyan、sky、indigo、violet、purple、magenta、gray、slate 之一
   "blocks": [                          // 回答本身：text、view、saved，格式见 answer-spec.md。课程的笔记里还有 img、fold 和一步一张图的 steps，见下面
     { "t": "text", "md": "……" },
-    { "t": "view", "kind": "flow", "…": "…" }
+    { "t": "view", "kind": "flow", "…": "…" },
+    { "t": "next", "items": [ /* 回答最后的「接下来」，最多 3 项，第一项是推荐的 */
+      { "kind": "ask", "label": "按钮上的字", "q": "点了就替他问出去的话" },
+      { "kind": "action", "label": "按钮上的字", "action": "actions.json 里的 id", "args": { "title": "…" },
+        "done": { "at": "点了、做成的时间", "note": "动作回的话", "url": "动作回的链接，可以没有" } }  /* done 是做成以后页面加的 */
+    ] }
   ],
   "interrupted": true,                 // 可选：回答中途断了，存下的是收到的部分
   "marks": [                           // 可选：学习者在这个回答里标黄的地方

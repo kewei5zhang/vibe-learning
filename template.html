@@ -175,6 +175,17 @@ button.trail-i:hover { color: var(--accent); }
 @keyframes pulse { 50% { opacity: .25; } }
 .a-text.typing > :last-child::after { content: ""; display: inline-block; width: .45em; height: 1.05em; margin-left: 3px; vertical-align: -.15em; border-radius: 2px; background: var(--accent); animation: pulse 1s ease-in-out infinite; }
 .saved { align-self: flex-start; border: 1px solid var(--ok); background: var(--ok-soft); color: var(--ok); border-radius: 8px; padding: 6px 12px; font-size: 13.5px; cursor: pointer; text-align: left; }
+.next { align-self: stretch; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.next-h { font-size: 12.5px; color: var(--ink-3); }
+.nx { text-align: left; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); border-radius: 8px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+.nx:hover { border-color: var(--accent); }
+.nx.main { border-color: var(--accent); background: var(--accent-soft); }
+.nx.act::before { content: '＋ '; color: var(--accent); }
+.nx small { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 2px; }
+.nx.busy { opacity: .6; cursor: progress; }
+.nx.done { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); cursor: default; }
+.nx.done::before { content: '✓ '; }
+.nx.done a { color: inherit; }
 .composer { border-top: 1px solid var(--rule); background: var(--sheet); }
 .composer .grid { padding-top: 10px; padding-bottom: 12px; }
 /* 输入框：一个圆角的整体，右下角嵌一个圆按钮。没写字时按钮是灰的；正在回答时换成「停止」 */
@@ -587,6 +598,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 <!--I18N-->
 <script type="application/json" id="topic-data">__TOPIC_JSON__</script>
 <script type="application/json" id="spec-data">__SPEC_JSON__</script>
+<script type="application/json" id="actions-data">__ACTIONS_JSON__</script>
 <script>
 (() => {
   'use strict';
@@ -594,6 +606,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 项目本身。刚开的项目，后台起好标题和底稿后会换成新的（见 topicChanged）
   let TOPIC = JSON.parse($('topic-data').textContent);
   const SPEC = JSON.parse($('spec-data').textContent);
+  // 学习者登记的动作（数据目录的 actions.json）：只有 id、按钮上的字、AI 要填的参数；怎么运行只有服务知道
+  const ACTIONS = JSON.parse($('actions-data').textContent);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const now = () => new Date().toISOString();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -830,6 +844,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   // 课程的截图在项目的 media/ 里，只认这个目录里的相对地址
   const mediaSrc = (src) => (/^media\/[^/]+$/.test(String(src)) ? 'media/' + encodeURIComponent(String(src).slice(6)) : '');
+  // 正在运行的动作（问答 id:第几块:第几项）
+  const NX_BUSY = new Set();
   // key：这一块是哪个问答的第几块，折叠块靠它记住开着没有
   function blockHTML(b, key) {
     if (!b) return '';
@@ -847,6 +863,18 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (b.t === 'saved') {
       const name = String(b.path).replace(/^\.?\/?files\//, '');
       return '<button type="button" class="saved" data-file="' + esc(name) + '">' + i18n('已存到资料：') + esc(name) + (b.note ? '<small>' + esc(b.note) + '</small>' : '') + '</button>';
+    }
+    // 接下来：key 是 问答 id:第几块；还在写的回答没有 key，不画
+    if (b.t === 'next' && key) {
+      const btns = arr(b.items).map((it, n) => {
+        const id = key + ':' + n;
+        const busy = NX_BUSY.has(id);
+        const done = it.done && typeof it.done === 'object' ? it.done : null;
+        const cls = 'nx' + (n === 0 ? ' main' : '') + (it.kind === 'action' ? ' act' : '') + (busy ? ' busy' : '') + (done ? ' done' : '');
+        const note = done ? (done.url && /^https?:\/\//.test(done.url) ? '<small><a href="' + esc(done.url) + '" target="_blank" rel="noopener">' + esc(done.note || done.url) + '</a></small>' : done.note ? '<small>' + esc(done.note) + '</small>' : '') : '';
+        return '<button type="button" class="' + cls + '" data-nx="' + esc(id) + '"' + (busy || done ? ' disabled' : '') + '>' + esc(it.label) + note + '</button>';
+      }).join('');
+      return '<div class="next"><div class="next-h">' + i18n('接下来') + '</div>' + btns + '</div>';
     }
     return '';
   }
@@ -903,6 +931,25 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     for (const t of tries) { try { return JSON.parse(t); } catch { /* 试下一个 */ } }
     return null;
   }
+  // 「接下来」：最多 3 项，第一项是推荐的。ask 是接着问一句；action 只认学习者登记过的动作（ACTIONS），别的丢掉，
+  // 参数只留动作声明过的名字。AI 写的东西到这里都当成不可信的文字
+  function cleanNext(o) {
+    const items = [];
+    for (const it of arr(o.items)) {
+      if (!it || typeof it !== 'object' || items.length >= 3 || !str(it.label)) continue;
+      const label = String(it.label).trim().slice(0, 60);
+      if (it.kind === 'ask' && str(it.q)) items.push({ kind: 'ask', label, q: String(it.q).trim().slice(0, 300) });
+      else if (it.kind === 'action') {
+        const act = ACTIONS.find((a) => a.id === it.action);
+        if (!act) continue;
+        const args = {};
+        for (const k of Object.keys(act.args)) args[k] = it.args && typeof it.args === 'object' && it.args[k] != null ? String(it.args[k]).slice(0, 2000) : '';
+        items.push({ kind: 'action', label, action: act.id, args });
+      }
+    }
+    return items.length ? { t: 'next', items } : null;
+  }
+  if (window.__VL_DATA) window.__VL_CLEAN_NEXT = cleanNext; // check.mjs 用
   function toBlocks(objs, raw) {
     const blocks = [];
     for (const o of objs) {
@@ -910,6 +957,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (o.t === 'text' && str(o.md)) blocks.push({ t: 'text', md: String(o.md) });
       else if (o.t === 'view' && RENDER[o.kind]) blocks.push(o);
       else if (o.t === 'saved' && str(o.path)) blocks.push({ t: 'saved', path: String(o.path), note: String(o.note || '') });
+      else if (o.t === 'next') { const nb = cleanNext(o); if (nb) blocks.push(nb); }
     }
     if (!blocks.length && str(raw)) blocks.push({ t: 'text', md: String(raw).trim() });
     return blocks;
@@ -1129,6 +1177,26 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       renderComposer();
     }
   }
+  // 点了「接下来」里的一项：ask 就接着问；action 让服务去做，做完把结果记在这一项上（done）存回去
+  async function runNext(id) {
+    const [qid, bi, ii] = String(id).split(':');
+    const qa = qaById(qid);
+    const b = qa && arr(qa.blocks)[+bi];
+    const it = b && b.t === 'next' && arr(b.items)[+ii];
+    if (!it) return;
+    if (it.kind === 'ask') { ask(it.q); return; }
+    if (it.done || NX_BUSY.has(id)) return;
+    NX_BUSY.add(id);
+    renderStream();
+    try {
+      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: it.action, args: it.args, qa: qa.id }) });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.ok) { it.done = { at: now(), note: String(j.note || ''), url: String(j.url || '') }; await saveQA(qa); }
+      else toast(i18n('没做成：') + ((j && j.error) || ''));
+    } catch { toast(i18n('没做成：服务没有回应')); }
+    NX_BUSY.delete(id);
+    renderStream();
+  }
   async function settle(p, blocks, interrupted) {
     S.pending = null;
     const qa = { id: newId(), at: now(), q: p.q, thread: p.t || undefined, near: p.near || undefined, anchor: p.anchor || undefined, retell: p.retell || undefined, blocks, interrupted: interrupted || undefined };
@@ -1167,7 +1235,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const t = pageOf(qa);
     // 复述页里 AI 画的图，可以收进思维模型（首页上有一栏）；别的页里的回答，白框右上角能开始复述
     const inRetell = !!retellOf(t);
+    // 接下来只在这一页最后一个回答上放；复述页上不放
+    const last = pageQAs(t).slice(-1)[0];
     const inner = blocks.map((b, i) => {
+      if (b.t === 'next' && (inRetell || !last || last.id !== qa.id)) return '';
       let h = blockHTML(b, qa.id + ':' + i);
       if (b.t === 'view' && b.kind === 'steps') h = keySteps(h, qa.id + ':' + i);
       if (!inRetell || i >= arr(qa.blocks).length || b.t !== 'view' || b.kind !== 'draw' || !h) return h;
@@ -2119,6 +2190,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (gq) { const src = qaById(gq.dataset.goqa); if (src) navigate(pageOf(src), { qa: src.id }); return; }
     const go = x.closest('[data-go]');
     if (go) { closeMap(); navigate(go.dataset.go, { qa: go.dataset.qa, mark: go.dataset.mark != null ? +go.dataset.mark : null, in: go.dataset.in }); return; }
+    const nx = x.closest('[data-nx]');
+    if (nx) { if (!x.closest('a')) runNext(nx.dataset.nx); return; }
     const s = x.closest('[data-starter]');
     if (s) { ask(arr(TOPIC.starters)[+s.dataset.starter]); return; }
     const f = x.closest('[data-file]');

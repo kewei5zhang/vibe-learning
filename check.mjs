@@ -24,7 +24,9 @@ if (lint.errors.length) {
 }
 // 页面从本机服务的 /_vendor/ 取开源库；这里用 file:// 打开，换成 vendor/ 的文件地址
 // 语言用环境变量 VIBE_LEARNING_LANG 指定（默认中文）：两种语言各跑一遍
-const pageHtml = renderTopic(dir, loadLocale(normalizeLang(process.env.VIBE_LEARNING_LANG) || DEFAULT_LANG)).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
+// 登记了一个动作，好检查「接下来」里的动作按钮
+const ACTIONS = [{ id: 'record', label: '记下来', hint: '', args: { title: '', note: '' } }];
+const pageHtml = renderTopic(dir, loadLocale(normalizeLang(process.env.VIBE_LEARNING_LANG) || DEFAULT_LANG), ACTIONS).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
 const chrome = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -68,6 +70,7 @@ const fixture = {
     { t: 'view', kind: 'steps', title: '边讲边画', alt: '三页，话在图里', steps: [{ say: '第一页的话' }, { say: '第二页的话' }, { say: '第三页的话' }], svg: '<svg viewBox="0 0 600 120"><g data-say="1"><text x="20" y="30">第一页的话</text></g><g data-step="2"><rect x="300" y="40" width="120" height="30" rx="6" style="fill:var(--accent-soft)"/></g><g data-say="2"><text x="20" y="60">第二页的话</text></g><g data-say="3"><text x="20" y="90">第三页的话</text></g></svg>' },
     { t: 'img', items: [{ src: 'media/样例.jpg', caption: '一张截图的说明，长一点看看换行' }, { src: 'media/样例二.jpg', caption: '第二张' }] },
     { t: 'fold', kind: 'quiz', title: 'Q1　一道自测题，题目比较长，看看折起来的时候怎么换行', md: '答案。' },
+    { t: 'next', items: [{ kind: 'ask', label: '接着问：为什么要先说结论', q: '为什么要先说结论？' }, { kind: 'ask', label: '换个情况会怎样' , q: '换个情况会怎样？' }, { kind: 'action', label: '记到我的看板', action: 'record', args: { title: '样例', note: '一句话' } }] },
   ],
 };
 // 两条备注：一条从样例回答的开头长出来、里面追问过一次；另一条是备注的备注
@@ -203,6 +206,25 @@ const runner = `<script>
   };
   const steps = [
     () => checkStream(),
+    () => {
+      // 接下来：最后一个回答后面一排按钮，第一个是推荐的；动作按钮点了去找服务，成功了就变成「做过了」并带上结果的链接
+      const nx = document.querySelectorAll('#main .qa[data-qa="zz-check"] .next .nx');
+      if (nx.length !== 3 || nx[0].className.indexOf('main') < 0 || !nx[2].classList.contains('act')) { out.push({ where: '接下来', kind: '没画出三个按钮（第一个推荐、最后一个是动作）', detail: String(nx.length) }); return; }
+      if (document.querySelectorAll('#main .next').length !== 1) out.push({ where: '接下来', kind: '只该有最后一个回答带按钮', detail: String(document.querySelectorAll('#main .next').length) });
+      // AI 写的 next 要先洗：没登记的动作丢掉，参数只留声明过的，最多三项，ask 没有 q 的丢掉
+      const c = window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'rm-rf' }, { kind: 'ask', label: 'a' }, { kind: 'action', label: 'ok', action: 'record', args: { title: 't', evil: 'x' } }, { kind: 'ask', label: 'b', q: 'q' }, { kind: 'ask', label: 'c', q: 'q' }, { kind: 'ask', label: 'd', q: 'q' }] });
+      if (!c || c.items.length !== 3 || c.items.some((it) => it.action === 'rm-rf') || 'evil' in c.items[0].args || c.items[0].args.note !== '') out.push({ where: '接下来', kind: '洗 next：没登记的动作、多余的参数或第四项没被去掉', detail: JSON.stringify(c) });
+      if (window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'rm-rf' }] })) out.push({ where: '接下来', kind: '只剩没登记的动作时，这一块应该整个丢掉', detail: '' });
+      window.fetch = async (u, init) => { window.__VL_ACT = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, note: 'MUL-1', url: 'https://multica.example/MUL-1' }) }; };
+      nx[2].click();
+    },
+    () => {
+      const b = document.querySelector('#main .qa[data-qa="zz-check"] .next .nx.act');
+      const a = window.__VL_ACT;
+      if (!a || a.u !== 'api/act' || a.body.action !== 'record' || a.body.qa !== 'zz-check' || a.body.args.title !== '样例') out.push({ where: '接下来', kind: '点动作按钮，发给服务的不对', detail: JSON.stringify(a) });
+      if (!b || !b.classList.contains('done') || !b.disabled || !b.querySelector('a[href="https://multica.example/MUL-1"]')) out.push({ where: '接下来', kind: '动作做完以后，按钮没变成做过了、没带结果的链接', detail: b ? b.outerHTML.slice(0, 160) : '' });
+      if (document.querySelector('#main .next-h').textContent !== i18n('接下来')) out.push({ where: '接下来', kind: '标题不对', detail: '' });
+    },
     () => {
       // 一张图分几页亮出来：只有一张图；第一页只有底子，翻一页多一样，只在第 2 页的那圈到第 3 页藏起来；最后停在第 2 页，看重画后还在不在
       const st = layer();
@@ -697,7 +719,7 @@ let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
   let dom = '';
   try {
-    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=20000', '--dump-dom', 'file://' + file],
+    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=30000', '--dump-dom', 'file://' + file],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
   } catch (e) {
     console.error(`${label}：Chrome 没跑完（${e.message.split('\n')[0]}）`);

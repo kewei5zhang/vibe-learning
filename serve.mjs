@@ -18,6 +18,7 @@ import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolveLang, loadLocale, makeT, localizeHtml } from './i18n.mjs';
 import { HERE, SLUG, embed, renderTopic, codeRev, listTopics, listModels } from './render.mjs';
+import { loadActions, publicActions, cleanArgs, runAction } from './actions.mjs';
 
 // 数据目录和端口：环境变量 VIBE_LEARNING_HOME、VIBE_LEARNING_PORT 可以换（VISUAL_LEARNING_* 是旧名字，也认）
 const ROOT = process.env.VIBE_LEARNING_HOME || process.env.VISUAL_LEARNING_HOME || path.join(os.homedir(), '.vibe-learning');
@@ -34,7 +35,7 @@ const APP = 'vibe-learning';
 // 旧版本的服务也认，好把它换掉
 const OLD_APPS = ['visual-learning'];
 // 服务自己的代码改过，打开时就重启服务
-const CODE = String(Math.max(...['serve.mjs', 'render.mjs'].map((f) => fs.statSync(path.join(HERE, f)).mtimeMs)));
+const CODE = String(Math.max(...['serve.mjs', 'render.mjs', 'actions.mjs'].map((f) => fs.statSync(path.join(HERE, f)).mtimeMs)));
 
 const COLS = ['qa'];
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -155,7 +156,7 @@ async function handle(req, res) {
       res.writeHead(302, { Location: '/' + slug + '/' + url.search });
       return res.end();
     }
-    return html(res, renderTopic(dir, locale()));
+    return html(res, renderTopic(dir, locale(), publicActions(loadActions(ROOT))));
   }
   // 课程项目：截图在项目的 media/ 里；视频是 topic.json 里 course.video 写的那一个文件
   if (req.method === 'GET' && parts[1] === 'media' && parts.length === 3) return sendMedia(req, res, dir, parts[2]);
@@ -208,6 +209,8 @@ async function handle(req, res) {
     }
     case 'POST ask':
       return ask(req, res, dir);
+    case 'POST act':
+      return act(req, res, dir, slug);
     case 'GET files':
       return json(res, 200, { files: listFiles(dir) });
     case 'GET file': {
@@ -463,6 +466,25 @@ async function ask(req, res, dir) {
   const r = await run.done;
   if (res.destroyed || res.writableEnded) return;
   res.end(JSON.stringify(r.error ? { error: r.error, message: r.message, text: r.text } : { done: true, text: r.text, model: r.model }) + '\n');
+}
+
+// ---------- 接下来里的动作：学习者点了，服务照他登记的 actions.json 去做（见 actions.mjs） ----------
+async function act(req, res, dir, slug) {
+  const body = await readBody(req, res);
+  if (body === undefined) return;
+  const action = loadActions(ROOT).find((a) => a.id === body?.action);
+  if (!action) return json(res, 404, { error: 'unknown_action' });
+  // 问题和回答从存下的问答里取，不信页面传来的
+  const f = ID.test(body?.qa ?? '') ? path.join(dir, 'data', 'qa', body.qa + '.json') : null;
+  const qa = f ? readJson(f) : null;
+  if (!qa) return json(res, 404, { error: 'unknown_qa' });
+  const topic = readJson(path.join(dir, 'topic.json')) ?? {};
+  const answer = (Array.isArray(qa.blocks) ? qa.blocks : []).filter((b) => b?.t === 'text' && typeof b.md === 'string').map((b) => b.md).join('\n\n').slice(0, 4000);
+  const args = cleanArgs(action, body.args);
+  const r = await runAction(action, { action: action.id, args, context: { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` } }, { cwd: ROOT });
+  // 留一行日志：什么时候、哪个动作、成没成（参数里的内容不写进日志）
+  console.log(`${new Date().toISOString()} action ${action.id} ${slug}/${body.qa} ${r.ok ? 'ok' : 'failed: ' + r.error}`);
+  return json(res, 200, r);
 }
 
 // ---------- 本机的 AI ----------
