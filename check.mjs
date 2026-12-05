@@ -13,6 +13,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { renderTopic, checkTopic, HERE } from './render.mjs';
+import { DEFAULT_LANG, loadLocale, normalizeLang } from './i18n.mjs';
 
 const dir = path.resolve(process.argv[2] ?? '.');
 const lint = checkTopic(dir);
@@ -22,7 +23,8 @@ if (lint.errors.length) {
   process.exit(1);
 }
 // 页面从本机服务的 /_vendor/ 取开源库；这里用 file:// 打开，换成 vendor/ 的文件地址
-const pageHtml = renderTopic(dir).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
+// 语言用环境变量 VIBE_LEARNING_LANG 指定（默认中文）：两种语言各跑一遍
+const pageHtml = renderTopic(dir, loadLocale(normalizeLang(process.env.VIBE_LEARNING_LANG) || DEFAULT_LANG)).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
 const chrome = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -503,7 +505,7 @@ const runner = `<script>
       if (document.querySelector('#main .thread-head')) out.push({ where: '返回', kind: '没退回开头那一页', detail: '' });
       // 退到进项目的第一步：「返回」还能点，带人出项目（回首页或这门课的页），不是灰的
       const bb = document.getElementById('btn-back');
-      if (bb.disabled || !/^回到(首页|这门课的每一集)$/.test(bb.title)) out.push({ where: '返回', kind: '退到最开始了，「返回」是灰的或不带人出项目', detail: bb.title });
+      if (bb.disabled || ![i18n('回到首页'), i18n('回到这门课的每一集')].includes(bb.title)) out.push({ where: '返回', kind: '退到最开始了，「返回」是灰的或不带人出项目', detail: bb.title });
       // 左边的目录：回到开头那页，下面几级还在；点更深一层的页，跳过去
       const toc = document.querySelector('#stream .toc');
       if (!toc || !toc.querySelector('.toc-i[data-go="zz-t2"]')) { out.push({ where: '目录', kind: '回到开头那页后，下面几级不见了', detail: '' }); return; }
@@ -542,7 +544,7 @@ const runner = `<script>
       const ic = sample().querySelector('.rt[data-retell="zz-check"]');
       if (!ic) { out.push({ where: '复述', kind: '白框右上角没有复述图标', detail: '' }); return; }
       if (/\S/.test(ic.textContent)) out.push({ where: '复述', kind: '复述图标里有字，会混进回答的文字', detail: ic.textContent });
-      if (ic.dataset.tip !== '复述') out.push({ where: '复述', kind: '复述图标的提示不是「复述」', detail: ic.dataset.tip || '' });
+      if (ic.dataset.tip !== i18n('复述')) out.push({ where: '复述', kind: '复述图标的提示不是「复述」', detail: ic.dataset.tip || '' });
       if (!ic.classList.contains('on') || getComputedStyle(ic).opacity !== '1') out.push({ where: '复述', kind: '复述过的白框，图标没有一直显示', detail: '' });
       const other = document.querySelector('#main .rt:not(.on)');
       if (other && matchMedia('(hover: hover)').matches && getComputedStyle(other).opacity !== '0') out.push({ where: '复述', kind: '没复述过的白框，鼠标不在上面时图标也显示着', detail: '' });
@@ -577,7 +579,7 @@ const runner = `<script>
     () => {
       const k = document.querySelector('#main .keep[data-i="1"]');
       if (!k || !k.classList.contains('on')) { out.push({ where: '复述页', kind: '点「收进思维模型」没收进', detail: '' }); return; }
-      if (k.dataset.tip !== '已收进思维模型') out.push({ where: '复述页', kind: '收进以后提示没变', detail: k.dataset.tip || '' });
+      if (k.dataset.tip !== i18n('已收进思维模型')) out.push({ where: '复述页', kind: '收进以后提示没变', detail: k.dataset.tip || '' });
       k.click();
       if (document.querySelector('#main .keep.on[data-i="1"]')) out.push({ where: '复述页', kind: '再点一下没取消', detail: '' });
       document.querySelector('#main [data-goqa="zz-check"]').click();
@@ -614,7 +616,7 @@ const runner = `<script>
       if (!head) { out.push({ where: '新复述', kind: '点没复述过的回答上的图标，没开一页新的复述', detail: '' }); return; }
       if (document.querySelector('#main .qa')) out.push({ where: '新复述', kind: '新开的复述页里不该有问答', detail: '' });
       if (!head.querySelector('[data-goqa="zz-n1"]')) out.push({ where: '新复述', kind: '新开的复述页没连回原来的回答', detail: '' });
-      if (document.getElementById('ask-form').hidden || document.getElementById('ask-input').placeholder !== '用自己的话讲讲') out.push({ where: '新复述', kind: '新开的复述页，输入框不对', detail: document.getElementById('ask-input').placeholder });
+      if (document.getElementById('ask-form').hidden || document.getElementById('ask-input').placeholder !== i18n('用自己的话讲讲')) out.push({ where: '新复述', kind: '新开的复述页，输入框不对', detail: document.getElementById('ask-input').placeholder });
       document.getElementById('main').click();
     },
     () => {
@@ -640,10 +642,10 @@ const runner = `<script>
       d.click();
       const a = document.querySelector('#rail [data-del="zz-t1"]');
       if (!document.querySelector('#rail .card[data-t="zz-t1"]')) out.push({ where: '删除备注', kind: '点一下「删除」就删了，没让确定', detail: '' });
-      if (!a || !a.classList.contains('arm') || a.textContent !== '连下面 1 条备注一起删' || getComputedStyle(a).visibility === 'hidden') out.push({ where: '删除备注', kind: '点一下「删除」，没变成「确定删除」，或没说下面还挂着几条备注', detail: a ? a.textContent : '' });
+      if (!a || !a.classList.contains('arm') || a.textContent !== i18n('连下面 {n} 条备注一起删', { n: 1 }) || getComputedStyle(a).visibility === 'hidden') out.push({ where: '删除备注', kind: '点一下「删除」，没变成「确定删除」，或没说下面还挂着几条备注', detail: a ? a.textContent : '' });
       document.getElementById('main').click();
       const b = document.querySelector('#rail [data-del="zz-t1"]');
-      if (!b || b.classList.contains('arm') || b.textContent !== '删除') out.push({ where: '删除备注', kind: '点到别处，「确定删除」没恢复', detail: b ? b.textContent : '' });
+      if (!b || b.classList.contains('arm') || b.textContent !== i18n('删除')) out.push({ where: '删除备注', kind: '点到别处，「确定删除」没恢复', detail: b ? b.textContent : '' });
       document.querySelector('#stream .toc .toc-i[data-go="zz-t2"]').click();
     },
     () => {
@@ -652,7 +654,7 @@ const runner = `<script>
       if (!d) { out.push({ where: '删除备注', kind: '备注页顶上没有「删除」', detail: '' }); return; }
       d.click();
       const a = document.querySelector('#main .thread-head [data-del="zz-t2"]');
-      if (!a || a.textContent !== '确定删除') out.push({ where: '删除备注', kind: '备注页顶上点一下「删除」，没变成「确定删除」', detail: a ? a.textContent : '' });
+      if (!a || a.textContent !== i18n('确定删除')) out.push({ where: '删除备注', kind: '备注页顶上点一下「删除」，没变成「确定删除」', detail: a ? a.textContent : '' });
       if (a) a.click();
     },
     () => {

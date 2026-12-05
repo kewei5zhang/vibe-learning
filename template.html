@@ -550,40 +550,41 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 
 <div class="app" id="app">
   <header class="top">
-    <a class="btn home" href="/" title="首页" aria-label="首页"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
-    <button type="button" class="btn" id="btn-back">← 返回</button>
-    <nav class="crumbs" id="crumbs" aria-label="在哪一页"></nav>
-    <nav class="parts-nav" id="parts-nav" aria-label="这一集分几段" hidden><button type="button" data-part="pre">预习</button><button type="button" data-part="learn">学</button><button type="button" data-part="review">复习</button></nav>
-    <button type="button" class="btn" id="btn-video" hidden>视频</button>
-    <button type="button" class="btn" id="btn-retells" data-go="~r" hidden>复述</button>
-    <button type="button" class="btn" id="btn-map" title="所有页和问题画成一张地图">地图</button>
+    <a class="btn home" href="/" title="{{首页}}" aria-label="{{首页}}"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a>
+    <button type="button" class="btn" id="btn-back">{{← 返回}}</button>
+    <nav class="crumbs" id="crumbs" aria-label="{{在哪一页}}"></nav>
+    <nav class="parts-nav" id="parts-nav" aria-label="{{这一集分几段}}" hidden><button type="button" data-part="pre">{{预习}}</button><button type="button" data-part="learn">{{学}}</button><button type="button" data-part="review">{{复习}}</button></nav>
+    <button type="button" class="btn" id="btn-video" hidden>{{视频}}</button>
+    <button type="button" class="btn" id="btn-retells" data-go="~r" hidden>{{复述}}</button>
+    <button type="button" class="btn" id="btn-map" title="{{所有页和问题画成一张地图}}">{{地图}}</button>
   </header>
 
-  <section class="view" aria-label="问答">
+  <section class="view" aria-label="{{问答}}">
     <div class="scroll" id="stream-scroll"><div class="grid" id="stream"></div></div>
     <form class="composer" id="ask-form">
       <div class="grid"><div class="composer-in">
         <div class="ask-row">
-          <label class="sr" for="ask-input">你的问题</label>
-          <textarea id="ask-input" rows="1" placeholder="想到什么就问"></textarea>
-          <button type="button" class="send stop" id="btn-stop" title="停止回答" aria-label="停止回答" hidden><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/></svg></button>
-          <button type="submit" class="send" id="btn-send" title="问（Enter）" aria-label="问"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <label class="sr" for="ask-input">{{你的问题}}</label>
+          <textarea id="ask-input" rows="1" placeholder="{{想到什么就问}}"></textarea>
+          <button type="button" class="send stop" id="btn-stop" title="{{停止回答}}" aria-label="{{停止回答}}" hidden><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/></svg></button>
+          <button type="submit" class="send" id="btn-send" title="{{问（Enter）}}" aria-label="{{问}}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <p class="hint" id="ask-status"></p>
       </div></div>
     </form>
-    <div class="mapview" id="mapview" hidden><div class="map-head"><b>地图</b><button type="button" class="btn sm" id="map-close">关闭</button></div><div class="map-scroll" id="map-scroll"></div></div>
+    <div class="mapview" id="mapview" hidden><div class="map-head"><b>{{地图}}</b><button type="button" class="btn sm" id="map-close">{{关闭}}</button></div><div class="map-scroll" id="map-scroll"></div></div>
   </section>
 </div>
-<div class="selbar" id="selbar" role="toolbar" aria-label="选中的这段" hidden></div>
-<div class="cpop" id="cpop" role="menu" aria-label="给这一页标颜色" hidden></div>
-<div class="modal" id="modal" hidden><div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><b id="modal-title"></b><button type="button" class="btn sm" id="modal-close">关闭</button></div><div class="modal-body" id="modal-body"></div></div></div>
+<div class="selbar" id="selbar" role="toolbar" aria-label="{{选中的这段}}" hidden></div>
+<div class="cpop" id="cpop" role="menu" aria-label="{{给这一页标颜色}}" hidden></div>
+<div class="modal" id="modal" hidden><div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><b id="modal-title"></b><button type="button" class="btn sm" id="modal-close">{{关闭}}</button></div><div class="modal-body" id="modal-body"></div></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<div class="vid" id="vid" hidden><div class="vid-head" id="vid-head"><b id="vid-title">视频</b><button type="button" class="btn sm" id="vid-size">放大</button><button type="button" class="btn sm" id="vid-close">关闭</button></div><video id="vid-el" controls preload="none" playsinline></video></div>
+<div class="vid" id="vid" hidden><div class="vid-head" id="vid-head"><b id="vid-title">{{视频}}</b><button type="button" class="btn sm" id="vid-size">{{放大}}</button><button type="button" class="btn sm" id="vid-close">{{关闭}}</button></div><video id="vid-el" controls preload="none" playsinline></video></div>
 
 <script src="/_vendor/marked.min.js"></script>
 <script src="/_vendor/purify.min.js"></script>
 <script src="/_vendor/katex/katex.min.js"></script>
+<!--I18N-->
 <script type="application/json" id="topic-data">__TOPIC_JSON__</script>
 <script type="application/json" id="spec-data">__SPEC_JSON__</script>
 <script>
@@ -606,16 +607,16 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* 没有本地存储也能用 */ } },
   };
 
-  const KINDS = { draw: '图', steps: '一步步的图', tree: '组成', web: '关系', flow: '流程', compare: '对比', cause: '因果', analogy: '类比', layers: '分层', instance: '实物', timeline: '历史', scale: '尺度', formula: '公式' };
-  const REL = { contains: '包含', partOf: '属于', isa: '是一种', kind: '它的一种', needs: '依赖', usedBy: '被依赖', causes: '导致', because: '起因', contrast: '对比', extends: '延伸', example: '例子' };
+  const KINDS = { draw: i18n('图'), steps: i18n('一步步的图'), tree: i18n('组成'), web: i18n('关系'), flow: i18n('流程'), compare: i18n('对比'), cause: i18n('因果'), analogy: i18n('类比'), layers: i18n('分层'), instance: i18n('实物'), timeline: i18n('历史'), scale: i18n('尺度'), formula: i18n('公式') };
+  const REL = { contains: i18n('包含'), partOf: i18n('属于'), isa: i18n('是一种'), kind: i18n('它的一种'), needs: i18n('依赖'), usedBy: i18n('被依赖'), causes: i18n('导致'), because: i18n('起因'), contrast: i18n('关系|对比'), extends: i18n('延伸'), example: i18n('例子') };
   const ERR = {
-    no_cli: '这台电脑上找不到 claude 命令。装好 Claude Code 后，重新打开学习页。',
-    service_down: '连不上本机服务，它可能关了。点一下 Vibe Learning 图标，或者在 Claude Code 里打 /vibe-learning，再回来问。',
-    rate_limited: 'Claude 现在太忙，或者你的用量到上限了。过一会儿再试。',
-    session_expired: 'Claude Code 没有登录。在终端运行 claude 登录一次，再回来问。',
-    prompt_too_large: '这次带的材料太长了。换个更具体的问题试试。',
-    network: '连不上 Claude。先看看终端里的 Claude Code 能不能用；上网要开代理的话，打开代理再问一次。',
-    upstream_error: '连接中断了。再问一次试试。',
+    no_cli: i18n('这台电脑上找不到 claude 命令。装好 Claude Code 后，重新打开学习页。'),
+    service_down: i18n('连不上本机服务，它可能关了。点一下 Vibe Learning 图标，或者在 Claude Code 里打 /vibe-learning，再回来问。'),
+    rate_limited: i18n('Claude 现在太忙，或者你的用量到上限了。过一会儿再试。'),
+    session_expired: i18n('Claude Code 没有登录。在终端运行 claude 登录一次，再回来问。'),
+    prompt_too_large: i18n('这次带的材料太长了。换个更具体的问题试试。'),
+    network: i18n('连不上 Claude。先看看终端里的 Claude Code 能不能用；上网要开代理的话，打开代理再问一次。'),
+    upstream_error: i18n('连接中断了。再问一次试试。'),
   };
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -678,12 +679,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       });
       const f = (x) => x.toFixed(2);
       const svg = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + pts.map((p) => '<line x1="50" y1="50" x2="' + f(p.x) + '" y2="' + f(p.y) + '" class="r-' + esc(p.l.rel) + '"/>').join('') + '</svg>';
-      const labels = pts.map((p) => '<span class="wl r-' + esc(p.l.rel) + '" style="left:' + f(50 + (p.x - 50) * 0.5) + '%;top:' + f(50 + (p.y - 50) * 0.5) + '%">' + esc(REL[p.l.rel] || p.l.rel || '相关') + '</span>').join('');
+      const labels = pts.map((p) => '<span class="wl r-' + esc(p.l.rel) + '" style="left:' + f(50 + (p.x - 50) * 0.5) + '%;top:' + f(50 + (p.y - 50) * 0.5) + '%">' + esc(REL[p.l.rel] || p.l.rel || i18n('相关')) + '</span>').join('');
       const nodes = pts.map((p) => '<div class="wn" style="left:' + f(p.x) + '%;top:' + f(p.y) + '%"><b>' + esc(p.l.name) + '</b>' + note(p.l.note) + '</div>').join('');
       const center = '<div class="wn wc" style="left:50%;top:50%"><b>' + esc(c.name) + '</b>' + note(c.note) + '</div>';
       const groups = {};
       for (const l of links) (groups[l.rel] = groups[l.rel] || []).push(l);
-      const list = '<div class="wv-list"><div class="wv-c">' + esc(c.name) + '</div>' + Object.keys(groups).map((r) => '<div><span class="wl r-' + esc(r) + '">' + esc(REL[r] || r) + '</span>' + groups[r].map((l) => esc(l.name) + (l.note ? '（' + esc(l.note) + '）' : '')).join('、') + '</div>').join('') + '</div>';
+      const list = '<div class="wv-list"><div class="wv-c">' + esc(c.name) + '</div>' + Object.keys(groups).map((r) => '<div><span class="wl r-' + esc(r) + '">' + esc(REL[r] || r) + '</span>' + groups[r].map((l) => esc(l.name) + (l.note ? i18n('（') + esc(l.note) + i18n('）') : '')).join(i18n('、')) + '</div>').join('') + '</div>';
       return '<div class="wv"><div class="wv-graph">' + svg + labels + nodes + center + '</div>' + list + '</div>';
     },
     flow(v) {
@@ -726,14 +727,14 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     },
     cause(v) {
       const chain = arr(v.chain).slice(0, 8);
-      return '<div class="ca">' + chain.map((c, i) => (i ? '<div class="ca-arrow">↓ 所以</div>' : '') + '<div class="ca-n">' + esc(c.text) + '</div>').join('') + '</div>' +
-        (v.flip ? '<div class="ca-flip"><span>反过来想</span>' + esc(String(v.flip).replace(/^反过来想[：:，,]?\s*/, '')) + '</div>' : '');
+      return '<div class="ca">' + chain.map((c, i) => (i ? i18n('<div class="ca-arrow">↓ 所以</div>') : '') + '<div class="ca-n">' + esc(c.text) + '</div>').join('') + '</div>' +
+        (v.flip ? i18n('<div class="ca-flip"><span>反过来想</span>') + esc(String(v.flip).replace(/^反过来想[：:，,]?\s*/, '')) + '</div>' : '');
     },
     analogy(v) {
       const pairs = arr(v.pairs).slice(0, 8);
-      return '<div class="an"><div class="an-h">这里</div><div></div><div class="an-h">' + esc(v.source ? '像' + v.source + '里的' : '像') + '</div>' +
+      return '<div class="an"><div class="an-h">' + i18n('这里') + '</div><div></div><div class="an-h">' + esc(v.source ? i18n('像{source}里的', { source: v.source }) : i18n('像')) + '</div>' +
         pairs.map((p) => '<div class="an-r">' + esc(p.real) + '</div><div class="an-x">⟷</div><div class="an-l">' + esc(p.like) + '</div>').join('') + '</div>' +
-        (v.breaks ? '<div class="an-b"><span>哪里不像</span>' + esc(v.breaks) + '</div>' : '');
+        (v.breaks ? i18n('<div class="an-b"><span>哪里不像</span>') + esc(v.breaks) + '</div>' : '');
     },
     layers(v) {
       const ls = arr(v.layers).slice(0, 6);
@@ -750,7 +751,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         const marks = arr(v.marks).filter((m) => Number.isInteger(m.line));
         const at = new Map(marks.map((m, i) => [m.line, i + 1]));
         return '<div class="in-code"><pre>' + lines.map((ln, i) => '<span class="in-l' + (at.has(i + 1) ? ' mk' : '') + '"><i>' + (i + 1) + '</i>' + esc(ln) + (at.has(i + 1) ? '<em>' + at.get(i + 1) + '</em>' : '') + '</span>').join('') + '</pre></div>' +
-          (marks.length ? '<ol class="in-notes">' + marks.map((m) => '<li>第 ' + m.line + ' 行：' + esc(m.note) + '</li>').join('') + '</ol>' : '');
+          (marks.length ? '<ol class="in-notes">' + marks.map((m) => '<li>' + i18n('第 {n} 行：', { n: m.line }) + esc(m.note) + '</li>').join('') + '</ol>' : '');
       }
       return '<dl class="in-rows">' + arr(v.rows).slice(0, 12).map((r) => '<div><dt>' + esc(r.label) + '</dt><dd>' + esc(r.value) + '</dd></div>').join('') + '</dl>';
     },
@@ -766,7 +767,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const w = (x) => (max === min ? 100 : 6 + ((x - min) / (max - min)) * 94);
       const fmt = (x) => (Math.abs(x) >= 1e5 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(1) : String(Math.round(x * 1000) / 1000));
       return '<div class="sc">' + items.map((it, i) => '<div class="sc-r"><span>' + esc(it.name) + '</span><span class="sc-bar"><i style="width:' + w(vals[i]).toFixed(1) + '%"></i></span><span class="sc-v">' + esc(it.label || fmt(it.value) + (v.unit ? ' ' + v.unit : '')) + '</span></div>').join('') + '</div>' +
-        (v.log ? '<p class="hint">对数刻度：每长一截是十倍。</p>' : '');
+        (v.log ? i18n('<p class="hint">对数刻度：每长一截是十倍。</p>') : '');
     },
     // 一步步的图：「上一步」「下一步」翻，每一步上面一两句说明。两种：
     // 课程笔记里一步一张图（steps 里每步有 svg）；页面上 AI 的回答只画一张完整的图（v.svg），
@@ -780,8 +781,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (layer && !ss.length) return RENDER.draw(v); // 还在写，说明还没到
       // 像幻灯片：先一两句话，下面是这一步的图
       const frames = ss.map((x, i) => '<div class="st-frame' + (i ? '' : ' on') + '">' + (x.md ? '<div class="md st-cap">' + md(x.md) + '</div>' : '') + (layer ? '' : RENDER.draw(x)) + '</div>').join('');
-      const dots = ss.map((_, i) => '<button type="button" class="st-dot' + (i ? '' : ' on') + '" data-stgo="' + i + '" aria-label="第 ' + (i + 1) + ' 步"></button>').join('');
-      return '<div class="st' + (layer ? ' layer' : '') + (says ? ' says' : '') + '">' + frames + (layer ? '<div class="st-pic">' + RENDER.draw(v) + '</div>' : '') + '<div class="st-bar"><button type="button" class="btn sm" data-stmove="-1" disabled>上一步</button><span class="st-dots">' + dots + '</span><button type="button" class="btn sm" data-stmove="1"' + (ss.length > 1 ? '' : ' disabled') + '>下一步</button></div></div>';
+      const dots = ss.map((_, i) => '<button type="button" class="st-dot' + (i ? '' : ' on') + '" data-stgo="' + i + i18n('" aria-label="第 ') + (i + 1) + i18n(' 步"></button>')).join('');
+      return '<div class="st' + (layer ? ' layer' : '') + (says ? ' says' : '') + '">' + frames + (layer ? '<div class="st-pic">' + RENDER.draw(v) + '</div>' : '') + i18n('<div class="st-bar"><button type="button" class="btn sm" data-stmove="-1" disabled>上一步</button><span class="st-dots">') + dots + '</span><button type="button" class="btn sm" data-stmove="1"' + (ss.length > 1 ? '' : ' disabled') + i18n('>下一步</button></div></div>');
     },
     // 自己画的图：清理掉脚本、外部资源，只留 SVG 本身
     draw(v) {
@@ -805,7 +806,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     try { inner = R(v); } catch (e) {
       if (live) return ''; // 还没写完的图，缺东西画不出来是正常的，等下一段
       console.warn('图没画出来', e);
-      inner = '<p class="hint">这张图没画出来。</p>';
+      inner = i18n('<p class="hint">这张图没画出来。</p>');
     }
     return '<figure class="view-fig v-' + esc(v.kind) + '" aria-label="' + esc(v.alt || KINDS[v.kind]) + '">' + (v.title ? '<figcaption class="vt">' + esc(v.title) + '</figcaption>' : '') + inner + '</figure>';
   }
@@ -845,7 +846,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
     if (b.t === 'saved') {
       const name = String(b.path).replace(/^\.?\/?files\//, '');
-      return '<button type="button" class="saved" data-file="' + esc(name) + '">已存到资料：' + esc(name) + (b.note ? '<small>' + esc(b.note) + '</small>' : '') + '</button>';
+      return '<button type="button" class="saved" data-file="' + esc(name) + '">' + i18n('已存到资料：') + esc(name) + (b.note ? '<small>' + esc(b.note) + '</small>' : '') + '</button>';
     }
     return '';
   }
@@ -923,7 +924,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 课程项目：topic.json 里有 course，开头那一页先放这一集的笔记（问答里带 lesson 的那些），分预习、复习两段（以前做的还有「学」）
   const COURSE = () => (TOPIC.course && typeof TOPIC.course === 'object' ? TOPIC.course : null);
   const isLesson = (qa) => !!(qa && qa.lesson && typeof qa.lesson === 'object');
-  const PARTS = { pre: ['预习', '看视频前'], learn: ['学', '看完视频以后'], review: ['复习', '看完以后'] };
+  const PARTS = { pre: [i18n('预习'), i18n('看视频前')], learn: [i18n('学'), i18n('看完视频以后')], review: [i18n('复习'), i18n('看完以后')] };
   const fmtTime = (sec) => { const n = Math.max(0, Math.floor(sec)); const h = Math.floor(n / 3600); const m = Math.floor((n % 3600) / 60); const x = n % 60; return h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); };
   const pageQAs = (t) => S.qas.filter((q) => pageOf(q) === t);
   const qaById = (id) => S.qas.find((q) => q.id === id) || null;
@@ -965,9 +966,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 一页叫什么：开头那一页是项目名；备注页是选中的那段；复述页是复述的那个问题
   function pageLabel(t) {
     if (!t) return TOPIC.title;
-    if (t === RT) return '复述';
+    if (t === RT) return i18n('复述');
     const r = retellOf(t);
-    if (r) { const src = qaById(r.qa); return src ? plain(src.q) : '原回答找不到了'; }
+    if (r) { const src = qaById(r.qa); return src ? plain(src.q) : i18n('原回答找不到了'); }
     const an = anchorOf(t);
     return plain(an ? an.text : '');
   }
@@ -984,11 +985,11 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     return out;
   }
   // 页的颜色：存在这条备注第一个问答（带 anchor 的那个）的 color 里。开头那一页不标
-  const TAGS = [['red', '红'], ['pink', '粉'], ['coral', '珊瑚'], ['orange', '橙'], ['brown', '棕'], ['sand', '沙'], ['lime', '青柠'], ['green', '绿'], ['mint', '薄荷'], ['teal', '青'], ['cyan', '湖蓝'], ['sky', '天蓝'], ['indigo', '靛蓝'], ['violet', '紫罗兰'], ['purple', '紫'], ['magenta', '品红'], ['gray', '灰'], ['slate', '石板']];
+  const TAGS = [['red', i18n('红')], ['pink', i18n('粉')], ['coral', i18n('珊瑚')], ['orange', i18n('橙')], ['brown', i18n('棕')], ['sand', i18n('沙')], ['lime', i18n('青柠')], ['green', i18n('绿')], ['mint', i18n('薄荷')], ['teal', i18n('青')], ['cyan', i18n('湖蓝')], ['sky', i18n('天蓝')], ['indigo', i18n('靛蓝')], ['violet', i18n('紫罗兰')], ['purple', i18n('紫')], ['magenta', i18n('品红')], ['gray', i18n('灰')], ['slate', i18n('石板')]];
   const headOf = (t) => (t ? S.qas.find((x) => x.thread === t && (x.anchor || x.retell)) || null : null);
   const colorOf = (t) => { const h = headOf(t); return h && TAGS.some(([k]) => k === h.color) ? h.color : ''; };
   const tagAttr = (t) => (colorOf(t) ? ' data-tag="' + colorOf(t) + '"' : '');
-  const cpickHTML = (t, cls) => '<button type="button" class="' + cls + '" data-cpick="' + esc(t) + '"' + tagAttr(t) + ' title="给这一页标颜色" aria-label="给这一页标颜色">' + (cls === 'cpick' ? '颜色' : '') + '</button>';
+  const cpickHTML = (t, cls) => '<button type="button" class="' + cls + '" data-cpick="' + esc(t) + '"' + tagAttr(t) + i18n(' title="给这一页标颜色" aria-label="给这一页标颜色">') + (cls === 'cpick' ? i18n('颜色') : '') + '</button>';
 
   // ---------- 给 Claude 的材料 ----------
   function qaGist(qa) {
@@ -1075,9 +1076,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 
   // ---------- 问 ----------
   function ready() {
-    if (S.sample === undefined) { toast('正在连接本机服务，稍等一下。'); return false; }
-    if (!S.sample) { toast('现在用不了网页里的 Claude。在终端里对 Claude Code 说「打开学习页」，从它打开的页面来问。'); return false; }
-    if (S.pending) { toast('上一个问题还在回答，等它答完。'); return false; }
+    if (S.sample === undefined) { toast(i18n('正在连接本机服务，稍等一下。')); return false; }
+    if (!S.sample) { toast(i18n('现在用不了网页里的 Claude。在终端里对 Claude Code 说「打开学习页」，从它打开的页面来问。')); return false; }
+    if (S.pending) { toast(i18n('上一个问题还在回答，等它答完。')); return false; }
     return true;
   }
   // t：问在哪一页（默认是现在打开的这一页）；card：在侧栏的备注卡片里问
@@ -1143,7 +1144,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!S.db) return false;
     const put = () => S.db.doc('qa/' + qa.id).set(clean(qa));
     try { await put(); return true; } catch {
-      try { await sleep(500); await put(); return true; } catch { toast('没能保存，稍后再试。'); return false; }
+      try { await sleep(500); await put(); return true; } catch { toast(i18n('没能保存，稍后再试。')); return false; }
     }
   }
 
@@ -1171,13 +1172,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (b.t === 'view' && b.kind === 'steps') h = keySteps(h, qa.id + ':' + i);
       if (!inRetell || i >= arr(qa.blocks).length || b.t !== 'view' || b.kind !== 'draw' || !h) return h;
       const on = !!b.kept;
-      return h.replace(/^<figure class="view-fig/, '<figure class="view-fig keepable').replace(/<\/figure>$/, '<button type="button" class="ico keep' + (on ? ' on' : '') + '" data-keep="' + esc(qa.id) + '" data-i="' + i + '" aria-label="' + (on ? '已收进思维模型' : '收进思维模型') + '" data-tip="' + (on ? '已收进思维模型' : '收进思维模型') + '">' + iconKeep(on) + '</button></figure>');
+      return h.replace(/^<figure class="view-fig/, '<figure class="view-fig keepable').replace(/<\/figure>$/, '<button type="button" class="ico keep' + (on ? ' on' : '') + '" data-keep="' + esc(qa.id) + '" data-i="' + i + '" aria-label="' + (on ? i18n('已收进思维模型') : i18n('收进思维模型')) + '" data-tip="' + (on ? i18n('已收进思维模型') : i18n('收进思维模型')) + '">' + iconKeep(on) + '</button></figure>');
     }).join('');
-    const rt = inRetell ? '' : '<button type="button" class="ico rt' + (retellsOf(qa.id).length ? ' on' : '') + '" data-retell="' + esc(qa.id) + '" aria-label="复述" data-tip="复述">' + ICON_RETELL + '</button>';
+    const rt = inRetell ? '' : '<button type="button" class="ico rt' + (retellsOf(qa.id).length ? ' on' : '') + '" data-retell="' + esc(qa.id) + i18n('" aria-label="复述" data-tip="复述">') + ICON_RETELL + '</button>';
     // 课程里：预先放好的笔记带 lesson；学习者在笔记某一块旁边问的（near），接在那一块后面，往里缩一点
     const cls = isLesson(qa) ? ' lesson' : !qa.thread && qa.near && COURSE() ? ' asked' : '';
     return '<article class="qa' + cls + '" id="qa-' + esc(qa.id) + '" data-qa="' + esc(qa.id) + '"><div class="q">' + esc(qa.q) + '</div>' +
-      '<div class="a">' + inner + (qa.interrupted ? '<p class="hint">回答中断了，上面是收到的部分。</p>' : '') + rt + '</div></article>';
+      '<div class="a">' + inner + (qa.interrupted ? i18n('<p class="hint">回答中断了，上面是收到的部分。</p>') : '') + rt + '</div></article>';
   }
   // 一页的问答。课程的开头那一页：这一集的标题，然后笔记一块一块排下来，分三段；
   // 学习者在某一块旁边问的（near），接在那一块后面；正在回答的也放在那里
@@ -1201,8 +1202,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   function lessonHeadHTML() {
     const c = COURSE();
-    const where = [c.name, c.no ? '第 ' + c.no + ' 集' + (c.total ? '（共 ' + c.total + ' 集）' : '') : ''].filter(str).join(' · ');
-    const meta = [c.teacher, c.duration ? '视频 ' + c.duration : ''].filter(str);
+    const where = [c.name, c.no ? (c.total ? i18n('第 {n} 集（共 {total} 集）', { n: c.no, total: c.total }) : i18n('第 {n} 集', { n: c.no })) : ''].filter(str).join(' · ');
+    const meta = [c.teacher, c.duration ? i18n('视频 ') + c.duration : ''].filter(str);
     return '<header class="lesson-head">' + (where ? '<p class="lh-course">' + esc(where) + '</p>' : '') + '<h1>' + esc(TOPIC.title) + '</h1>' +
       (meta.length ? '<p class="lh-meta">' + meta.map((x) => '<span>' + esc(x) + '</span>').join('') + '</p>' : '') + '</header>';
   }
@@ -1221,51 +1222,51 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     // 开头那一页、「复述」当标题，它们下面的页不缩进，省出横向的地方
     const flat = (h) => h.replace(/^<li>([\s\S]*?)<ul>([\s\S]*)<\/ul><\/li>$/, '<li>$1</li>$2');
     const group = retellPages().length ? flat(item(RT)).replace(/^<li>/, '<li class="toc-group">') : '';
-    return '<p class="toc-title">目录</p><ul>' + flat(item('')) + group + '</ul>';
+    return i18n('<p class="toc-title">目录</p><ul>') + flat(item('')) + group + '</ul>';
   }
   // 窄屏：问答最上面的「这一页是怎么来的」：开头那一页，然后每一级是在哪一段选中问出来的。点哪一级回哪一页
   function trailHTML() {
     const item = (t, label) => t === S.page
       ? '<li class="now" aria-current="page"' + tagAttr(t) + '><span class="trail-i" title="' + esc(label) + '"><span>' + esc(label) + '</span></span></li>'
       : '<li' + tagAttr(t) + '><button type="button" class="trail-i" data-go="' + esc(t) + '" title="' + esc(label) + '"><span>' + esc(label) + '</span></button></li>';
-    return '<p class="trail-h">这一页是怎么来的</p><ol>' + item('', TOPIC.title) + pathTo(S.page).map((t) => item(t, t === RT ? pageLabel(t) : '「' + pageLabel(t) + '」')).join('') + '</ol>';
+    return i18n('<p class="trail-h">这一页是怎么来的</p><ol>') + item('', TOPIC.title) + pathTo(S.page).map((t) => item(t, t === RT ? pageLabel(t) : i18n('「') + pageLabel(t) + i18n('」'))).join('') + '</ol>';
   }
   // 多久以前
   function ago(iso) {
     const t = Date.parse(iso);
     if (!t) return '';
     const s = (Date.now() - t) / 1000;
-    if (s < 60) return '刚刚';
-    if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
-    if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
-    if (s < 2 * 86400) return '昨天';
+    if (s < 60) return i18n('刚刚');
+    if (s < 3600) return i18n('{n} 分钟前', { n: Math.floor(s / 60) });
+    if (s < 86400) return i18n('{n} 小时前', { n: Math.floor(s / 3600) });
+    if (s < 2 * 86400) return i18n('昨天');
     const d = new Date(t);
-    return (d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + ' 年 ') + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+    return (() => { const v = { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), mon: d.toLocaleDateString(i18n.lang, { month: 'short' }) }; return d.getFullYear() === new Date().getFullYear() ? i18n('{m}月{d}日', v) : i18n('{y}年{m}月{d}日', v); })();
   }
   // 复述合集：这个项目里所有的复述，一次一张卡片，最近说过话的在前
   function retellsHTML() {
     const ts = retellPages().filter((t) => pageQAs(t).length);
-    return '<section class="rt-list"><h1>复述</h1>' + (ts.length ? '<div class="rt-grid">' + ts.map((t) => {
+    return i18n('<section class="rt-list"><h1>复述</h1>') + (ts.length ? '<div class="rt-grid">' + ts.map((t) => {
       const qs = pageQAs(t);
       const head = headOf(t);
       const kept = qs.reduce((n, q) => n + arr(q.blocks).filter((b) => b.kept).length, 0);
       return '<button type="button" class="rt-card" data-go="' + esc(t) + '"' + tagAttr(t) + '><b>' + esc(pageLabel(t)) + '</b><p>' + esc(head ? plain(head.q) : '') + '</p><span>' +
-        [qs.length > 1 ? qs.length + ' 条' : '', kept ? '收进 ' + kept + ' 个思维模型' : '', ago(qs[qs.length - 1].at)].filter(Boolean).join(' · ') + '</span></button>';
-    }).join('') + '</div>' : '<p class="hint">还没有复述。</p>') + '</section>';
+        [qs.length > 1 ? i18n('{n} 条', { n: qs.length }) : '', kept ? i18n('收进 {n} 个思维模型', { n: kept }) : '', ago(qs[qs.length - 1].at)].filter(Boolean).join(' · ') + '</span></button>';
+    }).join('') + '</div>' : i18n('<p class="hint">还没有复述。</p>')) + '</section>';
   }
   // 备注页最上面：从哪一段长出来的。复述页最上面：复述的是哪个问题的回答，点「看原回答」回到那个白框
   function headHTML(t) {
     const r = retellOf(t);
     if (r) {
       const src = qaById(r.qa);
-      return '<section class="thread-head rt-head"' + tagAttr(t) + '><h1 class="rt-title">' + ICON_RETELL + '<span>复述「' + esc(src ? short(src.q, 60) : '') + '」</span></h1><p class="hint">' +
-        (src ? '<button type="button" class="linkish" data-goqa="' + esc(src.id) + '">看原回答</button>' : '原来的回答找不到了') + (headOf(t) ? ' · ' + cpickHTML(t, 'cpick') : '') + '</p></section>';
+      return '<section class="thread-head rt-head"' + tagAttr(t) + '><h1 class="rt-title">' + ICON_RETELL + i18n('<span>复述「') + esc(src ? short(src.q, 60) : '') + i18n('」</span></h1><p class="hint">') +
+        (src ? '<button type="button" class="linkish" data-goqa="' + esc(src.id) + i18n('">看原回答</button>') : i18n('原来的回答找不到了')) + (headOf(t) ? ' · ' + cpickHTML(t, 'cpick') : '') + '</p></section>';
     }
     const an = anchorOf(t);
-    if (!an) return '<p class="hint">找不到这一页。<button type="button" class="linkish" data-go="">回到开头</button></p>';
+    if (!an) return i18n('<p class="hint">找不到这一页。<button type="button" class="linkish" data-go="">回到开头</button></p>');
     const src = qaById(an.qa);
-    return '<section class="thread-head"' + tagAttr(t) + '><div class="q-quote">' + esc(an.text) + '</div><p class="hint">' + (src ? '出自「' + esc(short(src.q, 40)) + '」的回答 · ' : '') +
-      '<button type="button" class="linkish" data-back="' + esc(t) + '">回到原文</button>' + (headOf(t) ? ' · ' + cpickHTML(t, 'cpick') + delHTML(t, ' · ') : '') + '</p></section>';
+    return '<section class="thread-head"' + tagAttr(t) + '><div class="q-quote">' + esc(an.text) + '</div><p class="hint">' + (src ? i18n('出自「') + esc(short(src.q, 40)) + i18n('」的回答 · ') : '') +
+      '<button type="button" class="linkish" data-back="' + esc(t) + i18n('">回到原文</button>') + (headOf(t) ? ' · ' + cpickHTML(t, 'cpick') + delHTML(t, ' · ') : '') + '</p></section>';
   }
   // 删掉一条备注的按钮。正在回答的那条不给删
   const delHTML = (t, sep) => (S.pending && notePages(t).includes(S.pending.t) ? '' : (sep || '') + '<button type="button" class="cdel' + (delArm === t ? ' arm' : '') + '" data-del="' + esc(t) + '">' + delLabel(t) + '</button>');
@@ -1278,12 +1279,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     // 卡片里的一步步的图也记着翻到哪一页，和整页里同一个回答用同一个记号
     let body = qs.map((q) => '<div class="cq">' + esc(q.q) + '</div><div class="ca">' + arr(q.blocks).map((b, i) => keyedBlockHTML(b, q.id + ':' + i)).join('') + '</div>').join('');
     if (pend) body += '<div class="cq">' + esc(S.pending.q) + '</div><div class="ca" id="pending">' + pendingInner() + '</div>';
-    const btns = (count > 1 ? '<span>' + count + ' 条问答</span>' : '<span></span>') +
-      (draft && !pend ? '<button type="button" class="linkish" data-cancel>取消</button>' : qs.length ? '<span class="card-acts">' + cpickHTML(n.t, 'cpick') + delHTML(n.t) + '</span>' : '');
-    return '<div class="card' + (S.active === n.t ? ' on' : '') + '" data-t="' + esc(n.t) + '" data-qa="' + esc(n.anchor.qa) + '"' + tagAttr(n.t) + (qs.length ? ' title="点一下展开成整页"' : '') + '>' +
+    const btns = (count > 1 ? '<span>' + i18n('{n} 条问答', { n: count }) + '</span>' : '<span></span>') +
+      (draft && !pend ? i18n('<button type="button" class="linkish" data-cancel>取消</button>') : qs.length ? '<span class="card-acts">' + cpickHTML(n.t, 'cpick') + delHTML(n.t) + '</span>' : '');
+    return '<div class="card' + (S.active === n.t ? ' on' : '') + '" data-t="' + esc(n.t) + '" data-qa="' + esc(n.anchor.qa) + '"' + tagAttr(n.t) + (qs.length ? i18n(' title="点一下展开成整页"') : '') + '>' +
       '<div class="card-quote">' + esc(n.anchor.text) + '</div>' +
       (body ? '<div class="card-body">' + body + '</div>' : '') +
-      '<div class="card-foot"><textarea class="card-input" rows="1" data-t="' + esc(n.t) + '" placeholder="' + (count ? '追问…' : '想问这段什么？') + '">' + esc(S.inputs[n.t] || '') + '</textarea>' +
+      '<div class="card-foot"><textarea class="card-input" rows="1" data-t="' + esc(n.t) + '" placeholder="' + (count ? i18n('追问…') : i18n('想问这段什么？')) + '">' + esc(S.inputs[n.t] || '') + '</textarea>' +
       '<div class="card-btns">' + btns + '</div></div></div>';
   }
   // 正在回答：写完的块照常画，最后一块边收边画；文字后面跟一个闪烁的光标
@@ -1295,13 +1296,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const o = tail >= 0 ? repair(S.pending.text.slice(tail)) : null;
     if (o && o.t === 'text' && str(o.md)) h += '<div class="md a-text typing">' + md(o.md) + '</div>';
     else if (o && o.t === 'view' && RENDER[o.kind]) h += o.kind === 'steps' ? keySteps(viewHTML(o, true), 'pending:' + done.length) : viewHTML(o, true);
-    S.pending.phase = o && o.t === 'view' ? '在画图' : '';
+    S.pending.phase = o && o.t === 'view' ? i18n('在画图') : '';
     return h + '<div class="status" id="pending-status">' + esc(statusText()) + '</div>';
   }
   function statusText() {
     const p = S.pending;
     if (!p) return '';
-    return (p.status || p.phase || (p.text ? '在写' : '在想')) + ' · ' + Math.round((Date.now() - p.started) / 1000) + ' 秒';
+    return (p.status || p.phase || (p.text ? i18n('在写') : i18n('在想'))) + ' · ' + i18n('{n} 秒', { n: Math.round((Date.now() - p.started) / 1000) });
   }
   function renderStream(scroll) {
     const t = S.page;
@@ -1316,8 +1317,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const trail = t ? trailHTML() : '';
     const oldToc = document.querySelector('#stream .toc');
     const tocTop = oldToc ? oldToc.scrollTop : 0;
-    $('stream').innerHTML = (S.qas.length ? '<nav class="toc" aria-label="目录">' + tocHTML() + '</nav>' : '') +
-      '<div class="main" id="main">' + (trail ? '<nav class="trail inline" aria-label="这一页是怎么来的">' + trail + '</nav>' : '') + main + '</div><aside class="rail" id="rail" aria-label="备注">' + notes.map(cardHTML).join('') + '</aside>';
+    $('stream').innerHTML = (S.qas.length ? i18n('<nav class="toc" aria-label="目录">') + tocHTML() + '</nav>' : '') +
+      '<div class="main" id="main">' + (trail ? i18n('<nav class="trail inline" aria-label="这一页是怎么来的">') + trail + '</nav>' : '') + main + i18n('</div><aside class="rail" id="rail" aria-label="备注">') + notes.map(cardHTML).join('') + '</aside>';
     // 目录重画后停在原来滚到的地方；换了页才把这一页滚进视野
     const toc = document.querySelector('#stream .toc');
     if (toc) {
@@ -1414,9 +1415,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   let delArm = null; // 点过一下「删除」、等着确定的是哪一页（按页记，页面中途重画了也还在）
   let delTimer = 0;
   function delLabel(t) {
-    if (delArm !== t) return '删除';
+    if (delArm !== t) return i18n('删除');
     const more = notePages(t).length - 1;
-    return more ? '连下面 ' + more + ' 条备注一起删' : '确定删除';
+    return more ? i18n('连下面 {n} 条备注一起删', { n: more }) : i18n('确定删除');
   }
   function showArm() {
     document.querySelectorAll('[data-del]').forEach((b) => { b.classList.toggle('arm', b.dataset.del === delArm); b.textContent = delLabel(b.dataset.del); });
@@ -1436,7 +1437,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   async function deleteNote(t) {
     disarmDelete();
     const ts = notePages(t);
-    if (S.pending && ts.includes(S.pending.t)) { toast('这条备注里还在回答，等它答完再删。'); return; }
+    if (S.pending && ts.includes(S.pending.t)) { toast(i18n('这条备注里还在回答，等它答完再删。')); return; }
     // 每条备注的第一个问答（带 anchor 的那个）最后删，深的先删：中途删不下去，备注还挂在原处，能再删一次
     const gone = S.qas.filter((q) => ts.includes(pageOf(q))).sort((a, b) => (a.anchor ? 1 : 0) - (b.anchor ? 1 : 0) || ts.indexOf(pageOf(b)) - ts.indexOf(pageOf(a)));
     // 正看着的就是这一页：先退回它出自的那一页（之前到过就退回那一步）
@@ -1453,7 +1454,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         // 没删掉的放回去
         const have = new Set(S.qas.map((q) => q.id));
         S.qas = S.qas.concat(gone.slice(i).filter((q) => !have.has(q.id))).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-        toast('没能删完，稍后再试。');
+        toast(i18n('没能删完，稍后再试。'));
         renderStream();
         return;
       }
@@ -1468,9 +1469,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   function renderCrumbs() {
     // 课程的一集：标题前面是课名，点了回到这门课的页
     const c = COURSE();
-    $('crumbs').innerHTML = (courseUrl() ? '<a class="crumb-up" href="' + courseUrl() + '" title="这门课的每一集">' + esc(c.name) + '</a><span class="crumb-sep" aria-hidden="true">/</span>' : '') +
-      '<button type="button" class="crumb" data-go="" title="回到开头那一页">' + esc(TOPIC.title) + '</button>';
-    $('ask-input').placeholder = retellOf(S.page) && !pageQAs(S.page).length ? '用自己的话讲讲' : S.page ? '在这一页接着问' : '想到什么就问';
+    $('crumbs').innerHTML = (courseUrl() ? '<a class="crumb-up" href="' + courseUrl() + i18n('" title="这门课的每一集">') + esc(c.name) + '</a><span class="crumb-sep" aria-hidden="true">/</span>' : '') +
+      i18n('<button type="button" class="crumb" data-go="" title="回到开头那一页">') + esc(TOPIC.title) + '</button>';
+    $('ask-input').placeholder = retellOf(S.page) && !pageQAs(S.page).length ? i18n('用自己的话讲讲') : S.page ? i18n('在这一页接着问') : i18n('想到什么就问');
     // 复述合集页上没有可问的；有过复述，顶栏才有「复述」
     $('ask-form').hidden = S.page === RT;
     $('btn-retells').hidden = S.page !== RT && !retellPages().some((t) => pageQAs(t).length);
@@ -1492,7 +1493,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   function remember(patch) { try { history.replaceState(Object.assign({}, here(), patch), ''); } catch { /* 本地文件打开时不记历史 */ } }
   let saveY = 0;
   $('stream-scroll').addEventListener('scroll', () => { clearTimeout(saveY); saveY = setTimeout(() => remember({ y: $('stream-scroll').scrollTop }), 300); }, { passive: true });
-  const pageName = (t) => { if (t === S.page) return '这一页刚才看的地方'; if (!t) return '开头那一页'; return '「' + short(pageLabel(t), 14) + '」那一页'; };
+  const pageName = (t) => { if (t === S.page) return i18n('这一页刚才看的地方'); if (!t) return i18n('开头那一页'); return i18n('「') + short(pageLabel(t), 14) + i18n('」那一页'); };
   // 浏览器历史里往回 n 步那一条还在不在：Chrome 一个标签页最多记 50 条，太早的会被丢掉，丢了的退不回去（2026-11-18）
   function canGo(n) {
     try { const nav = window.navigation; if (nav && nav.currentEntry) return nav.currentEntry.index - n >= 0; } catch { /* 没有就粗略看 */ }
@@ -1510,13 +1511,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 「返回」去哪：开着地图先关地图；有上一步退回上一步；这是进项目的第一步，就回到进来之前看的那一页；
   // 那一页也没有（新开的标签页直接打开的），就往上走一层：备注页回到它出自的那一页，开头那一页回到这门课的页或首页。「返回」不会是灰的
   function backTarget() {
-    if (!$('mapview').hidden) return { map: true, title: '关上地图，回到刚才看的地方' };
+    if (!$('mapview').hidden) return { map: true, title: i18n('关上地图，回到刚才看的地方') };
     const st = here();
-    if (st.i > 0 && canGo(1)) return { step: true, title: '回到跳过来之前看的地方' + (st.from != null ? '：' + pageName(st.from) : '') };
+    if (st.i > 0 && canGo(1)) return { step: true, title: i18n('回到跳过来之前看的地方') + (st.from != null ? i18n('：') + pageName(st.from) : '') };
     const prev = before();
-    if (prev && !(st.i > 0)) return { prev: true, title: prev.pathname === '/' ? '回到首页' : prev.pathname.startsWith('/_course/') ? '回到这门课的每一集' : '回到进来之前看的那一页' };
-    if (S.page) return { up: parentOf(S.page), title: '回到' + pageName(parentOf(S.page)) };
-    return { out: courseUrl() || '/', title: courseUrl() ? '回到这门课的每一集' : '回到首页' };
+    if (prev && !(st.i > 0)) return { prev: true, title: prev.pathname === '/' ? i18n('回到首页') : prev.pathname.startsWith('/_course/') ? i18n('回到这门课的每一集') : i18n('回到进来之前看的那一页') };
+    if (S.page) return { up: parentOf(S.page), title: i18n('回到') + pageName(parentOf(S.page)) };
+    return { out: courseUrl() || '/', title: courseUrl() ? i18n('回到这门课的每一集') : i18n('回到首页') };
   }
   function goBack() {
     const g = backTarget();
@@ -1616,7 +1617,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const an = anchorOf(t);
       width = Math.max(width, x + BW);
       html += '<div class="mblock' + (t ? '' : ' mb-root') + (t === S.page ? ' cur' : '') + '" data-t="' + esc(t) + '"' + tagAttr(t) + ' style="left:' + x + 'px;top:' + top + 'px;width:' + BW + 'px">' +
-        '<button type="button" class="mb-h" data-go="' + esc(t) + '" title="' + esc(t ? (an ? an.text : '') : TOPIC.title) + '" style="height:' + HH + 'px"><span>' + esc(t ? '「' + plain(an ? an.text : '') + '」' : TOPIC.title) + '</span></button>' +
+        '<button type="button" class="mb-h" data-go="' + esc(t) + '" title="' + esc(t ? (an ? an.text : '') : TOPIC.title) + '" style="height:' + HH + 'px"><span>' + esc(t ? i18n('「') + plain(an ? an.text : '') + i18n('」') : TOPIC.title) + '</span></button>' +
         qs.map((q) => '<button type="button" class="mb-q" data-go="' + esc(t) + '" data-qa="' + esc(q.id) + '" title="' + esc(q.q) + '" style="height:' + RH + 'px"><span>' + esc(q.q) + '</span></button>').join('') + '</div>';
       if (t && headOf(t)) html += cpickHTML(t, 'mcpick').replace('<button ', '<button style="left:' + (x + BW - 26) + 'px;top:' + (top + (HH - 18) / 2) + 'px" ');
       let cursor = top;
@@ -1656,7 +1657,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const height = block('', 0, 0);
     $('map-scroll').innerHTML = S.qas.length
       ? '<div class="mm" style="width:' + width + 'px;height:' + height + 'px"><svg width="' + width + '" height="' + height + '" aria-hidden="true">' + paths + '</svg>' + html + '</div>'
-      : '<p class="hint">还没有问题。</p>';
+      : i18n('<p class="hint">还没有问题。</p>');
     $('mapview').hidden = false;
     renderBack();
     const cur = $('map-scroll').querySelector('.mblock.cur');
@@ -1668,7 +1669,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const pop = $('cpop');
     const cur = colorOf(t);
     pop.innerHTML = TAGS.map(([k, name]) => '<button type="button" class="sw' + (k === cur ? ' on' : '') + '" data-tag="' + k + '" data-color="' + k + '" title="' + name + '" aria-label="' + name + '"></button>').join('') +
-      (cur ? '<button type="button" class="sw-none" data-color="">不标</button>' : '');
+      (cur ? i18n('<button type="button" class="sw-none" data-color="">不标</button>') : '');
     pop.hidden = false;
     S.cpopT = t;
     const r = btn.getBoundingClientRect();
@@ -1720,9 +1721,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     $('btn-stop').hidden = !busy;
     $('ask-input').disabled = off;
     // 这里只放状态（连接中、连不上、正在回答），不放操作说明
-    $('ask-status').textContent = S.sample === undefined ? '正在连接本机服务…'
-      : off ? '没连上本机服务，只能看，不能问。在终端里对 Claude Code 说「打开学习页」。'
-      : busy ? '回答中 · ' + statusText()
+    $('ask-status').textContent = S.sample === undefined ? i18n('正在连接本机服务…')
+      : off ? i18n('没连上本机服务，只能看，不能问。在终端里对 Claude Code 说「打开学习页」。')
+      : busy ? i18n('回答中 · ') + statusText()
       : '';
     $('ask-status').hidden = !$('ask-status').textContent;
   }
@@ -1732,13 +1733,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   const autosize = () => fit($('ask-input'), 160);
   async function openFile(name) {
-    if (!S.files) { toast('没连上本机服务，打不开文件。'); return; }
+    if (!S.files) { toast(i18n('没连上本机服务，打不开文件。')); return; }
     try {
       const f = await S.files.read(name);
       $('modal-title').textContent = name;
       $('modal-body').innerHTML = /\.(md|markdown)$/i.test(name) ? '<div class="md">' + md(f.text) + '</div>' : '<pre class="raw">' + esc(f.text) + '</pre>';
       $('modal').hidden = false;
-    } catch { toast('打不开这个文件。'); }
+    } catch { toast(i18n('打不开这个文件。')); }
   }
   let toastTimer = 0;
   function toast(msg) {
@@ -1826,7 +1827,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   function showBar(info, rect) {
     SB = info;
-    bar.innerHTML = (info.in === 'q' ? '' : '<button type="button" data-sb="note">问 Claude</button>') + (info.mark != null ? '<button type="button" data-sb="unmark">取消标记</button>' : '<button type="button" data-sb="mark">标记</button>');
+    bar.innerHTML = (info.in === 'q' ? '' : i18n('<button type="button" data-sb="note">问 Claude</button>')) + (info.mark != null ? i18n('<button type="button" data-sb="unmark">取消标记</button>') : i18n('<button type="button" data-sb="mark">标记</button>'));
     bar.hidden = false;
     const w = bar.offsetWidth;
     const h = bar.offsetHeight;
@@ -1853,7 +1854,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   function startNote(info) {
     const [a, b] = trimRange(info.full, info.start, info.end);
     if (b <= a) return;
-    if (S.draft && S.pending && S.pending.t === S.draft.t) { toast('上一个问题还在回答，等它答完。'); return; }
+    if (S.draft && S.pending && S.pending.t === S.draft.t) { toast(i18n('上一个问题还在回答，等它答完。')); return; }
     S.draft = { t: newId(), anchor: { qa: info.qa.id, start: a, end: b, text: info.full.slice(a, b) } };
     S.active = S.draft.t;
     renderStream();
@@ -1947,7 +1948,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         const el = document.createElement('span');
         el.className = 'ts';
         el.dataset.ts = String(+m[1] * 3600 + +m[2] * 60 + (+m[3] || 0));
-        el.title = '在视频里看这里';
+        el.title = i18n('在视频里看这里');
         el.textContent = m[0];
         frag.appendChild(el);
         last = m.index + m[0].length;
@@ -2047,7 +2048,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   $('vid-close').addEventListener('click', closeVideo);
   $('vid-size').addEventListener('click', () => {
     const big = $('vid').classList.toggle('big');
-    $('vid-size').textContent = big ? '缩小' : '放大';
+    $('vid-size').textContent = big ? i18n('缩小') : i18n('放大');
     keepVideoIn();
   });
   // 拖动以后视频窗口用 left、top 定位；放大、窗口变小时别跑出窗口
@@ -2099,7 +2100,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const sm = x.closest('[data-stmove], [data-stgo]');
     if (sm) { const st = sm.closest('.st'); setStep(st, sm.dataset.stgo != null ? +sm.dataset.stgo : stepOf(st) + +sm.dataset.stmove); return; }
     const zm = x.closest('img[data-zoom]');
-    if (zm) { $('modal-title').textContent = zm.alt || '截图'; $('modal-body').innerHTML = '<img class="zoom" src="' + esc(zm.getAttribute('src')) + '" alt="">'; $('modal').hidden = false; return; }
+    if (zm) { $('modal-title').textContent = zm.alt || i18n('截图'); $('modal-body').innerHTML = '<img class="zoom" src="' + esc(zm.getAttribute('src')) + '" alt="">'; $('modal').hidden = false; return; }
     const pt = x.closest('[data-part]');
     if (pt) { goPart(pt.dataset.part); return; }
     // 标颜色：点小圆圈出一排色块，点色块就标上
@@ -2319,7 +2320,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   function pageChanged() {
     const typing = $('ask-input').value.trim();
     if (!S.pending && !typing) location.reload();
-    else toast('学习页更新了。手上的事做完后刷新页面，就能看到新版本。');
+    else toast(i18n('学习页更新了。手上的事做完后刷新页面，就能看到新版本。'));
   }
 })();
 </script>
