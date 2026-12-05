@@ -12,7 +12,8 @@
     "stop": "node serve.mjs stop",
     "setup": "node setup.mjs",
     "check": "node check.mjs",
-    "check:locales": "node check-locales.mjs"
+    "check:locales": "node check-locales.mjs",
+    "check:actions": "node check-actions.mjs"
   },
   "engines": { "node": ">=18" }
 }

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_LANG, languages, loadLocale, localizeHtml } from './i18n.mjs';
+import { actionsNote } from './actions.mjs';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -16,17 +17,17 @@ export const embed = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/
 export const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // 学习页：模板 + 这个项目的 topic.json + 回答格式。locale 是 i18n.mjs 的 loadLocale() 取到的语言，不写就是中文
-export function renderTopic(dir, locale = loadLocale(DEFAULT_LANG)) {
+// actions：学习者登记的动作（actions.mjs 的 publicActions()），写进回答格式、也交给页面；没有就是空的
+export function renderTopic(dir, locale = loadLocale(DEFAULT_LANG), actions = []) {
   const topic = readJson(path.join(dir, 'topic.json'));
   if (!topic) return null;
   // 回答格式（answer-spec.md）是中文写的。别的语言在它后面补一段「语言说明」，改掉里面和中文有关的几条
-  const spec = fs.readFileSync(path.join(HERE, 'answer-spec.md'), 'utf8') + (locale.prompt.specNote ? '\n\n' + locale.prompt.specNote : '');
+  const spec = fs.readFileSync(path.join(HERE, 'answer-spec.md'), 'utf8') + (locale.prompt.specNote ? '\n\n' + locale.prompt.specNote : '') + actionsNote(actions);
   const template = fs.readFileSync(path.join(HERE, 'template.html'), 'utf8');
   // 先换译文，再放进这个项目的数据：数据里自己带的双花括号（比如在学 Vue、Helm）不能被当成译文的标记
-  return '<!DOCTYPE html>\n<html lang="' + escapeHtml(locale.lang) + '">\n' + localizeHtml(template, locale)
-    .replace('__TITLE__', () => escapeHtml(topic.title || 'Vibe Learning'))
-    .replace('__TOPIC_JSON__', () => embed(topic))
-    .replace('__SPEC_JSON__', () => embed(spec)) + '\n</html>\n';
+  // 一遍换完：换进去的数据里就算写着 __SPEC_JSON__ 这样的字，也不会被再换一次
+  const fill = { TITLE: escapeHtml(topic.title || 'Vibe Learning'), TOPIC_JSON: embed(topic), SPEC_JSON: embed(spec), ACTIONS_JSON: embed(actions) };
+  return '<!DOCTYPE html>\n<html lang="' + escapeHtml(locale.lang) + '">\n' + localizeHtml(template, locale).replace(/__(TITLE|TOPIC_JSON|SPEC_JSON|ACTIONS_JSON)__/g, (m, k) => fill[k]) + '\n</html>\n';
 }
 
 // 页面代码最后改动的时间：模板或回答格式改了，开着的页面就刷新
@@ -121,10 +122,11 @@ export function checkTopic(dir) {
 }
 
 function checkBlock(b, at, warnings) {
-  if (!b || !['text', 'view', 'saved', 'img', 'fold'].includes(b.t)) { warnings.push(`${at}：t 只能是 text / view / saved / img / fold`); return; }
+  if (!b || !['text', 'view', 'saved', 'img', 'fold', 'next'].includes(b.t)) { warnings.push(`${at}：t 只能是 text / view / saved / img / fold / next`); return; }
   if (b.t === 'text' && !str(b.md)) warnings.push(`${at}：text 缺 md`);
   if (b.t === 'img' && !(Array.isArray(b.items) && b.items.length && b.items.every((it) => str(it?.src)))) warnings.push(`${at}：img 要有 items，每一项要有 src`);
   if (b.t === 'fold' && (!str(b.title) || !str(b.md))) warnings.push(`${at}：fold 要有 title 和 md`);
+  if (b.t === 'next' && !(Array.isArray(b.items) && b.items.length && b.items.every((it) => str(it?.label) && (it.kind === 'ask' ? str(it.q) : it.kind === 'action' && str(it.action))))) warnings.push(`${at}：next 要有 items，ask 项要有 label 和 q，action 项要有 label 和 action`);
   if (b.t !== 'view') return;
   if (!KINDS.includes(b.kind)) { warnings.push(`${at}：kind「${b.kind}」不认识，只能是 ${KINDS.join(' / ')}`); return; }
   const list = (v) => (Array.isArray(v) ? v : []);

@@ -35,6 +35,9 @@
 | `install.sh` | 安装和更新（Mac）：下载到 `~/.claude/skills/vibe-learning/`、找或下载 Node、运行 `setup.mjs` |
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
+| `actions.mjs` | 回答后面「接下来」里的动作：读学习者数据目录的 `actions.json`、运行（command、file、webhook 三种）、写进回答格式的那一段。格式写在文件开头 |
+| `examples/` | 动作的例子：`actions.multica.json` 和 `multica-record.mjs`（把一次「记下来」建成 Multica 的 backlog issue，`VL_DRY_RUN=1` 只打印不建） |
+| `check-actions.mjs` | `node check-actions.mjs`：查 `actions.json` 的读取、动作的运行、`/api/act` 认不认没登记的东西（另起一个服务，端口 4189） |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
 | `home.html` | 首页：开新项目、学过的项目、收进来的思维模型 |
@@ -59,6 +62,14 @@
 - 给 AI 的话（`answer-spec.md`、`topic-spec.md`、`buildPrompt()` 里的几段）一直是中文，模型读得懂。别的语言靠 `prompt.system`（回答用什么语言）、`prompt.learner`、`prompt.narrow`，和 `prompt.specNote`（接在 `answer-spec.md` 后面，改掉里面「一个汉字宽约等于字号」「用中文文件名」这类只对中文成立的话）。给 AI 的话里的中文不要包进 `i18n()`。
 - 加了新的界面文字，就在 `en.json` 里补译文，再跑 `node check-locales.mjs`（查缺的、多的、对不上的 `{名字}`）。`check.mjs` 用环境变量 `VIBE_LEARNING_LANG` 选语言，两种语言各跑一遍。
 - 还没翻成英文的：安装脚本（`install.sh`、`setup.mjs`、`mac/`）、README 和 `docs/`、`console.warn` 和日志。
+
+## 接下来和动作
+
+- 每个回答最后，AI 多写一行 `{"t":"next",…}`（`answer-spec.md`「接下来」一节）：一个推荐的、最多再两个备选，只在这一页最后一个回答上显示，备注卡片和复述页不写。`ask` 点了就接着问；`action` 点了让服务去做。
+- 动作是学习者自己登记的（数据目录 `actions.json`，见 `actions.mjs`），仓库里不认识任何具体的系统。AI 只看得到 id、按钮上的字和参数名，看不到怎么运行；页面也一样。服务运行时，问题和回答取自存下的问答，参数只留动作声明过的名字，值一律是字符串，从标准输入交给命令，不拼进命令行。点击就是确认，AI 自己不会触发任何动作。
+- 页面把 AI 写的 `next` 先洗一遍（`cleanNext`）：没登记的动作丢掉、最多三项、没有 `q` 的 `ask` 丢掉。`check.mjs` 测这个，`check-actions.mjs` 测服务那一半。
+- 点一下只告诉服务「哪个问答的第几块的第几项」；动作和参数以存下的那一项为准，做成以后服务把 `done` 记进问答，做过的、正在做的都不会再做第二遍。动作按钮在点之前就把 AI 写的参数值露在按钮下面。
+- 登记的动作会写进回答格式；`actions.json` 改了要刷新页面才生效（页面和 AI 看到的动作清单是打开页面时定的）。
 
 ## 改东西
 
