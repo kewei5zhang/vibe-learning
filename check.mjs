@@ -70,7 +70,7 @@ const fixture = {
     { t: 'view', kind: 'steps', title: '边讲边画', alt: '三页，话在图里', steps: [{ say: '第一页的话' }, { say: '第二页的话' }, { say: '第三页的话' }], svg: '<svg viewBox="0 0 600 120"><g data-say="1"><text x="20" y="30">第一页的话</text></g><g data-step="2"><rect x="300" y="40" width="120" height="30" rx="6" style="fill:var(--accent-soft)"/></g><g data-say="2"><text x="20" y="60">第二页的话</text></g><g data-say="3"><text x="20" y="90">第三页的话</text></g></svg>' },
     { t: 'img', items: [{ src: 'media/样例.jpg', caption: '一张截图的说明，长一点看看换行' }, { src: 'media/样例二.jpg', caption: '第二张' }] },
     { t: 'fold', kind: 'quiz', title: 'Q1　一道自测题，题目比较长，看看折起来的时候怎么换行', md: '答案。' },
-    { t: 'next', items: [{ kind: 'ask', label: '接着问：为什么要先说结论', q: '为什么要先说结论？' }, { kind: 'ask', label: '换个情况会怎样' , q: '换个情况会怎样？' }, { kind: 'action', label: '记到我的看板', action: 'record', args: { title: '样例', note: '一句话' } }] },
+    { t: 'next', items: [{ kind: 'ask', label: '接着问：为什么要先说结论', q: '为什么要先说结论？' }, { kind: 'ask', label: '换个情况会怎样' , q: '换个情况会怎样？' }, { kind: 'action', label: '记到我的看板', action: 'record', args: { title: '样例', note: '一句话' + '很长'.repeat(120) + '尾巴' } }] },
   ],
 };
 // 两条备注：一条从样例回答的开头长出来、里面追问过一次；另一条是备注的备注
@@ -217,6 +217,8 @@ const runner = `<script>
       if (window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'rm-rf' }] })) out.push({ where: '接下来', kind: '只剩没登记的动作时，这一块应该整个丢掉', detail: '' });
       // 点之前就看得到要交给动作的参数；侧栏的备注卡片里不放 next
       if (!/样例/.test(nx[2].textContent) || !/一句话/.test(nx[2].textContent)) out.push({ where: '接下来', kind: '动作按钮上没显示要交给动作的参数', detail: nx[2].textContent });
+      if (!/尾巴/.test(nx[2].textContent)) out.push({ where: '接下来', kind: '很长的参数只显示了一截，没显示的那部分照样会发出去', detail: '' });
+      if (!/record/.test(nx[2].textContent) || !/记下来/.test(nx[2].textContent)) out.push({ where: '接下来', kind: '动作按钮上没显示真正会运行的登记动作（id 和登记的名字）', detail: nx[2].textContent.slice(0, 60) });
       if (document.querySelector('#rail .card .next')) out.push({ where: '接下来', kind: '侧栏的备注卡片里不该有接下来', detail: '' });
       window.__VL_NX = nx[2].dataset.nx;
       window.fetch = async (u, init) => { window.__VL_ACT = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, note: 'MUL-1', url: 'https://multica.example/MUL-1' }) }; };
