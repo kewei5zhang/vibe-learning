@@ -285,6 +285,8 @@ tspan.cm.on { fill: var(--accent); }
 .cdel { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-3); font-size: 12px; }
 .cdel:hover, .cdel.arm { color: var(--r-contrast); }
 .cdel.arm { font-weight: 600; }
+.tc-conf .cdel { visibility: visible; }
+.tc-cq { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; margin: 6px 0 2px; }
 .card .cdel { visibility: hidden; }
 .card:hover .cdel, .card.on .cdel, .card .cdel.arm, .card .cdel:focus-visible { visibility: visible; }
 .thread-head { margin: 0 0 28px; }
@@ -1470,12 +1472,20 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 右边灰色栏里的小卡（像 Notion 的评论）：工单和评论都对齐到那一段话，鼠标放上去那一段亮起来。
   // 每张卡都能「关闭」（收起来，页面底下点「看已关闭的」能找回、重新打开）和「删除」（点两下才删）。删工单只是把这一页上的记录和标记去掉，工单系统里的工单还在
   let cardArm = null; // 点过一下「删除」、等着确定的是哪一张卡
-  let cardArmTimer = 0;
   const closedOf = (q) => arr(q.tickets).filter((m) => m.closed).length + arr(q.comments).filter((m) => m.closed).length;
-  const cardActs = (kind, q, i, m, edit) => '<div class="tc-act">' +
-    (kind === 'c' && !m.closed ? '<button type="button" class="cdel" data-cact="edit" data-ck="c" data-cq="' + esc(q.id) + '" data-ci="' + i + '">' + i18n('编辑') + '</button>' : '') +
-    '<button type="button" class="cdel" data-cact="' + (m.closed ? 'reopen' : 'close') + '" data-ck="' + kind + '" data-cq="' + esc(q.id) + '" data-ci="' + i + '">' + (m.closed ? i18n('重新打开') : i18n('关闭')) + '</button>' +
-    '<button type="button" class="cdel' + (cardArm === kind + q.id + i ? ' arm' : '') + '" data-cact="del" data-ck="' + kind + '" data-cq="' + esc(q.id) + '" data-ci="' + i + '"' + (kind === 't' ? ' title="' + esc(i18n('只去掉这一页上的记录，工单系统里的工单还在')) + '"' : '') + '>' + (cardArm === kind + q.id + i ? i18n('再点一下删除') : i18n('删除')) + '</button></div>';
+  const cardActs = (kind, q, i, m, edit) => {
+    const at = ' data-ck="' + kind + '" data-cq="' + esc(q.id) + '" data-ci="' + i + '"';
+    if (cardArm === kind + q.id + i) { // 点了「删除」：先问一句，工单要说出它现在的状态
+      const msg = kind === 't'
+        ? (m.status ? i18n('确定删除这张工单小卡？工单现在的状态是「{s}」。只去掉这一页上的记录，工单系统里的工单还在。', { s: m.status }) : i18n('确定删除这张工单小卡？只去掉这一页上的记录，工单系统里的工单还在。'))
+        : i18n('确定删除这条评论？');
+      return '<div class="tc-conf"><div class="tc-cq">' + esc(msg) + '</div><div class="tc-act"><button type="button" class="cdel arm" data-cact="del"' + at + '>' + i18n('确定删除') + '</button><button type="button" class="cdel" data-cact="keep"' + at + '>' + i18n('不删') + '</button></div></div>';
+    }
+    return '<div class="tc-act">' +
+      (kind === 'c' && !m.closed ? '<button type="button" class="cdel" data-cact="edit"' + at + '>' + i18n('编辑') + '</button>' : '') +
+      '<button type="button" class="cdel" data-cact="' + (m.closed ? 'reopen' : 'close') + '"' + at + '>' + (m.closed ? i18n('重新打开') : i18n('关闭')) + '</button>' +
+      '<button type="button" class="cdel" data-cact="del"' + at + (kind === 't' ? ' title="' + esc(i18n('只去掉这一页上的记录，工单系统里的工单还在')) + '"' : '') + '>' + i18n('删除') + '</button></div>';
+  };
   function ticketCardHTML(q, m, i) {
     if (m.closed && !S.showClosed) return '';
     const url = /^https?:\/\//.test(m.url || '') ? m.url : '';
@@ -2275,7 +2285,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     renderStream();
   }
   function cancelComment() { S.cdraft = null; S.cedit = null; S.ctext = ''; renderStream(); }
-  // 卡片上的「关闭」「重新打开」「编辑」「删除」。删除要点两下（第一下按钮变成「再点一下删除」，几秒不点就恢复）
+  // 卡片上的「关闭」「重新打开」「编辑」「删除」。删除要先确认（卡片上问一句，工单会说出它现在的状态）
   function cardAction(btn) {
     const kind = btn.dataset.ck;
     const qa = qaById(btn.dataset.cq);
@@ -2285,10 +2295,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const m = list && list[i];
     if (!m) return;
     const act = btn.dataset.cact;
+    if (act === 'keep') { cardArm = null; renderStream(); return; }
     if (act === 'del') {
       const k = kind + qa.id + i;
-      clearTimeout(cardArmTimer);
-      if (cardArm !== k) { cardArm = k; btn.classList.add('arm'); btn.textContent = i18n('再点一下删除'); cardArmTimer = setTimeout(() => { cardArm = null; renderStream(); }, 4000); return; }
+      if (cardArm !== k) { cardArm = k; renderStream(); return; }
       cardArm = null;
       list.splice(i, 1);
       if (key === 'comments' && S.cedit && S.cedit.qa === qa.id) { if (S.cedit.i === i) { S.cedit = null; S.ctext = ''; } else if (S.cedit.i > i) S.cedit.i--; }

@@ -714,7 +714,12 @@ const runner = `<script>
       tb('reopen').click();
       if (!tcard() || tcard().classList.contains('closed') || document.querySelector('#rail .cl-toggle [data-cshow]')) out.push({ where: '工单小卡', kind: '重新打开后，工单小卡还是关闭的样子（或「看已关闭的」还在）', detail: '' });
       tb('del').click();
-      if (!tcard()) out.push({ where: '工单小卡', kind: '删除点一下就删了，应该要点两下', detail: '' });
+      if (!tcard()) out.push({ where: '工单小卡', kind: '删除点一下就删了，应该先问一句', detail: '' });
+      const cq = tcard() && tcard().querySelector('.tc-cq');
+      if (!cq || !/Done/.test(cq.textContent)) out.push({ where: '工单小卡', kind: '删除前没问一句，或没说工单现在的状态（Done）', detail: cq ? cq.textContent : '' });
+      if (tcard() && tcard().querySelector('[data-cact="keep"]')) tcard().querySelector('[data-cact="keep"]').click();
+      if (!tcard() || tcard().querySelector('.tc-cq')) out.push({ where: '工单小卡', kind: '点「不删」后，卡片没恢复', detail: '' });
+      tb('del').click();
       tb('del').click();
       if (tcard() || document.querySelector('#main .tk')) out.push({ where: '工单小卡', kind: '点两下删除后，工单小卡或线还在', detail: '' });
     },
