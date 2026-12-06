@@ -644,11 +644,12 @@ const runner = `<script>
       btn('reopen').click();
       if (!card() || card().classList.contains('closed')) out.push({ where: '评论', kind: '重新打开后，评论还是关闭的样子', detail: '' });
       document.querySelector('#rail .cl-toggle [data-cshow]') && document.querySelector('#rail .cl-toggle [data-cshow]').click();
-      // 删除：要点两下，第一下只是按钮变字
+      // 删除：先弹出确认卡，点「确定删除」才删
       btn('del').click();
-      if (!card()) out.push({ where: '评论', kind: '删除点一下就删了，应该要点两下', detail: '' });
-      document.querySelector('#rail .ccard [data-cact="del"]').click();
-      if (card() || pa()) out.push({ where: '评论', kind: '点两下删除后，评论的卡片或画线还在', detail: '' });
+      if (!card()) out.push({ where: '评论', kind: '删除点一下就删了，应该先弹出确认卡', detail: '' });
+      if (!document.getElementById('cf-yes')) { out.push({ where: '评论', kind: '点删除没弹出确认卡', detail: '' }); return; }
+      document.getElementById('cf-yes').click();
+      if (card() || pa()) out.push({ where: '评论', kind: '确认删除后，评论的卡片或画线还在', detail: '' });
       selectText(question(), 6, 9);
     },
     () => {
@@ -714,14 +715,15 @@ const runner = `<script>
       tb('reopen').click();
       if (!tcard() || tcard().classList.contains('closed') || document.querySelector('#rail .cl-toggle [data-cshow]')) out.push({ where: '工单小卡', kind: '重新打开后，工单小卡还是关闭的样子（或「看已关闭的」还在）', detail: '' });
       tb('del').click();
-      if (!tcard()) out.push({ where: '工单小卡', kind: '删除点一下就删了，应该先问一句', detail: '' });
-      const cq = tcard() && tcard().querySelector('.tc-cq');
-      if (!cq || !/Done/.test(cq.textContent)) out.push({ where: '工单小卡', kind: '删除前没问一句，或没说工单现在的状态（Done）', detail: cq ? cq.textContent : '' });
-      if (tcard() && tcard().querySelector('[data-cact="keep"]')) tcard().querySelector('[data-cact="keep"]').click();
-      if (!tcard() || tcard().querySelector('.tc-cq')) out.push({ where: '工单小卡', kind: '点「不删」后，卡片没恢复', detail: '' });
+      const mdl = document.getElementById('modal');
+      if (!tcard()) out.push({ where: '工单小卡', kind: '删除点一下就删了，应该先弹出一张卡问一句', detail: '' });
+      if (mdl.hidden || !document.getElementById('cf-yes')) { out.push({ where: '工单小卡', kind: '点删除没弹出确认卡', detail: '' }); return; }
+      if (!/Done/.test(document.getElementById('modal-body').textContent)) out.push({ where: '工单小卡', kind: '确认卡里没说工单现在的状态（Done）', detail: document.getElementById('modal-body').textContent });
+      document.getElementById('cf-no').click();
+      if (!mdl.hidden || !tcard()) out.push({ where: '工单小卡', kind: '点「不删」后，卡没关或工单小卡没了', detail: '' });
       tb('del').click();
-      tb('del').click();
-      if (tcard() || document.querySelector('#main .tk')) out.push({ where: '工单小卡', kind: '点两下删除后，工单小卡或线还在', detail: '' });
+      document.getElementById('cf-yes').click();
+      if (tcard() || document.querySelector('#main .tk')) out.push({ where: '工单小卡', kind: '确认删除后，工单小卡或线还在', detail: '' });
     },
     () => { document.getElementById('btn-map').click(); },
     () => {
