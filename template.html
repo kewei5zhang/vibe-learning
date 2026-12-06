@@ -892,7 +892,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       }).join('');
       const unmade = steps.some((st) => !st.ticket);
       return '<div class="plan"><div class="pl-h">' + i18n('拆成几步') + '</div><div class="pl-goal">' + esc(b.goal) + (b.parent ? '<small class="pl-t">' + esc(b.parent) + '</small>' : '') + '</div>' + rows +
-        (unmade && reg ? '<button type="button" class="nx act main' + (busy ? ' busy' : '') + '" data-plgo="' + esc(key) + '"' + (busy || !todo ? ' disabled' : '') + '>' + esc(reg.label) + ' (' + todo + ')</button>' : '') + '</div>';
+        (unmade && reg ? '<button type="button" class="nx act main' + (busy ? ' busy' : '') + '" data-plgo="' + esc(key) + '"' + (busy || !todo ? ' disabled' : '') + '>' + esc(reg.label) + '<small>' + (b.parent ? i18n('{n} 步', { n: todo }) : i18n('{n} 步，外加一个父工单', { n: todo })) + '</small></button>' : '') + '</div>';
     }
     // 接下来：key 是 问答 id:第几块；还在写的回答没有 key，不画
     if (b.t === 'next' && key) {
@@ -1308,7 +1308,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     // 接下来只在这一页最后一个回答上放；复述页上不放
     const last = pageQAs(t).slice(-1)[0];
     const inner = blocks.map((b, i) => {
-      if ((b.t === 'next' || b.t === 'plan') && (inRetell || !last || last.id !== qa.id)) return '';
+      // 接下来只在这一页最后一个回答上放；拆成几步一旦建过工单，就一直留着（链接和没建的步骤还要用）
+      const notLast = !last || last.id !== qa.id;
+      if (b.t === 'next' && (inRetell || notLast)) return '';
+      if (b.t === 'plan' && (inRetell || (notLast && !arr(b.steps).some((st) => st.ticket)))) return '';
       let h = blockHTML(b, qa.id + ':' + i);
       if (b.t === 'view' && b.kind === 'steps') h = keySteps(h, qa.id + ':' + i);
       if (!inRetell || i >= arr(qa.blocks).length || b.t !== 'view' || b.kind !== 'draw' || !h) return h;

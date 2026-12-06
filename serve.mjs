@@ -500,7 +500,9 @@ async function act(req, res, dir, slug) {
     const payload = { action: action.id, args, context: { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` } };
     // 每一步带上：下标、标题、做到什么算完成、这次要不要建、建过了的工单（命令用它跳过，重试不重复）
     if (plan) payload.plan = { goal: plan.goal, parent: plan.parent || '', steps: steps.map((st, i) => ({ index: i, title: st.title, check: st.check || '', create: todo.includes(i), ticket: st.ticket ? { note: st.ticket.note, url: st.ticket.url } : null })) };
-    let r = await runAction(action, payload, { cwd: ROOT });
+    // 最多跑多久：动作自己写了 timeoutSec 就用它；plan 默认 30 秒加每个要建的工单 15 秒（父工单也算），最多 10 分钟
+    const timeoutMs = Math.min(600000, action.run.timeoutSec ? action.run.timeoutSec * 1000 : plan ? 30000 + 15000 * (todo.length + (plan.parent ? 0 : 1)) : 30000);
+    let r = await runAction(action, payload, { cwd: ROOT, timeoutMs });
     // plan：要建的每一步都得有回报，不然下次重试可能重复建
     if (plan && r.ok && !r.dry && todo.some((i) => !r.steps?.some((x) => x.index === i))) r = { ...r, ok: false, error: 'the command did not report every step it made' };
     // 留一行日志：什么时候、哪个动作、成没成（参数和内容不写进日志）

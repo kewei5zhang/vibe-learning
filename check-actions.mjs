@@ -80,6 +80,52 @@ eq('file 往末尾加一行', fs.readFileSync(out, 'utf8').trim().split('\n').ma
   eq('失败时也带回已经做成的', [bad.ok, bad.parent, bad.steps.length], [false, 'P-1', 2]);
 }
 
+// 命令每做完一步写一行：取最后一行；超时被停掉时，已经写出的也要带回来
+{
+  const lines = path.join(root, 'lines.mjs');
+  fs.writeFileSync(lines, "const w=(o)=>console.log(JSON.stringify(o));w({parent:'P-1',steps:[]});w({parent:'P-1',steps:[{index:0,note:'T-0'}]});w({parent:'P-1',steps:[{index:0,note:'T-0'},{index:1,note:'T-1'}]});if(process.env.HANG)setTimeout(()=>{},9999);\n");
+  const a = { id: 'l', args: {}, run: { type: 'command', argv: [process.execPath, lines], env: {} } };
+  eq('最后一行为准', (await runAction(a, {}, { cwd: root })).steps.map((x) => x.index), [0, 1]);
+  const t = await runAction({ ...a, run: { ...a.run, env: { HANG: '1' } } }, {}, { cwd: root, timeoutMs: 700 });
+  eq('超时也带回已经写出的', [t.ok, /timed out/.test(t.error), t.parent, t.steps.map((x) => x.index)], [false, true, 'P-1', [0, 1]]);
+}
+
+// 例子脚本 examples/multica-plan.mjs：用一个假的 multica 命令跑一遍（真的 multica 会建真工单）
+{
+  const bin = path.join(root, 'bin');
+  fs.mkdirSync(bin);
+  const log = path.join(root, 'multica.log');
+  fs.writeFileSync(path.join(bin, 'multica'), `#!/bin/sh
+echo "$@" >> "${log}"
+case "$1 $2" in
+  "project list") echo '[{"id":"11111111-1111-1111-1111-111111111111","title":"Multica"}]';;
+  "label list") echo '[{"id":"l1","name":"infra"},{"id":"l2","name":"cleanup"}]';;
+  "issue create") n=$(grep -c "issue create" "${log}"); if [ "$NOIDENT" = 1 ]; then echo "{\\"id\\":\\"uuid-$n\\"}"; else echo "{\\"id\\":\\"uuid-$n\\",\\"identifier\\":\\"INFR-$n\\"}"; fi; cat >/dev/null;;
+  "issue label") if [ "$5" = "l2" ]; then echo nope >&2; exit 1; fi;;
+  "issue get") echo "{\\"id\\":\\"uuid-parent\\",\\"identifier\\":\\"$3\\"}";;
+esac
+`, { mode: 0o755 });
+  const ex = path.join(path.dirname(new URL(import.meta.url).pathname), 'examples', 'multica-plan.mjs');
+  const step = (index, create = true) => ({ index, title: 'S' + index, check: 'c', create, ticket: null });
+  const run = (plan, env = {}) => new Promise((resolve) => {
+    const c = spawn(process.execPath, [ex], { env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, ...env } });
+    let o = '';
+    c.stdout.on('data', (d) => { o += d; });
+    c.stdin.end(JSON.stringify({ context: { question: 'q', page: 'http://x/' }, plan }));
+    c.on('close', (code) => resolve({ code, lines: o.trim().split('\n').map((l) => JSON.parse(l)) }));
+  });
+  const r = await run({ goal: 'G', parent: '', steps: [step(0), step(1, false), step(2)] }, { VL_MULTICA_PROJECT: 'Multica', VL_MULTICA_LABELS: 'infra,cleanup,ghost' });
+  eq('每建好一个写一行：父工单、第 1 步、第 3 步，再加最后的总结', r.lines.map((l) => [l.parent, l.steps.map((x) => x.index)]), [['INFR-1', []], ['INFR-1', [0]], ['INFR-1', [0, 2]], ['INFR-1', [0, 2]]]);
+  const calls = fs.readFileSync(log, 'utf8');
+  eq('项目名换成 ID、子工单带 --parent 和 --stage', [/--project 11111111-1111-1111-1111-111111111111/.test(calls), /issue create --title S2 .*--parent uuid-1 --stage 3/.test(calls), /--status backlog/.test(calls), /--assignee/.test(calls)], [true, true, true, false]);
+  eq('标签按名字换成 ID 加上', /issue label add uuid-2 l1/.test(calls), true);
+  const last = r.lines.at(-1).note;
+  eq('找不到的标签、加不上的标签都说出来，工单照建', [/labels not found: ghost/.test(last), /could not add labels: INFR-1: cleanup/.test(last), r.code], [true, true, 0]);
+  fs.writeFileSync(log, '');
+  const r2 = await run({ goal: 'G', parent: 'INFR-1', steps: [{ ...step(0), ticket: { note: 'INFR-2' } }, step(1)] }, { NOIDENT: '1' });
+  eq('重试：用已有的父工单，不再建；Multica 没给编号就用 ID，不写假编号', [r2.lines.at(-1).parent, r2.lines.at(-1).steps, /issue get INFR-1/.test(fs.readFileSync(log, 'utf8')), (fs.readFileSync(log, 'utf8').match(/issue create/g) || []).length], ['INFR-1', [{ index: 1, note: 'uuid-1' }], true, 1]);
+}
+
 // 页面：回答格式里有动作、页面里没有 run；数据里写着占位符也不会被换第二次
 {
   const dir = path.join(root, 'proj');
@@ -172,6 +218,17 @@ console.log(JSON.stringify({note:'seen:'+seen+' parent:'+p.parent,parent:p.paren
     planQa('go');
     const [r1, r2] = await Promise.all([pp([0]), new Promise((res) => setTimeout(res, 5)).then(() => pp([0]))]);
     eq('同时点两下：只建一遍', [r1.status, r2.status].sort(), [200, 409].sort());
+    // 超时：命令报告过两个工单才超时；记下，重试只建剩下的（run.timeoutSec 控制多久算超时）
+    const slowScript = path.join(root, 'slow.mjs');
+    fs.writeFileSync(slowScript, `let s='';process.stdin.on('data',d=>s+=d).on('end',async()=>{const p=JSON.parse(s).plan;const done=[];const w=()=>console.log(JSON.stringify({parent:p.parent||'P-1',steps:done}));w();
+for(const x of p.steps.filter(x=>x.create&&!x.ticket)){if(!p.parent&&done.length===2&&!process.env.NOHANG){await new Promise(r=>setTimeout(r,5000))}done.push({index:x.index,note:'T-'+x.index});w()}})\n`);
+    write([{ id: 'file', label: '写文件', args: { title: '' }, run: { type: 'file', path: out } }, { id: 'pl', label: '建工单', for: 'plan', run: { type: 'command', argv: [process.execPath, slowScript], timeoutSec: 1 } }]);
+    planQa('go', { steps: [{ title: 'a' }, { title: 'b' }, { title: 'c' }, { title: 'd' }] });
+    const t1 = await (await pp([0, 1, 2, 3])).json();
+    eq('超时：说超时，带回已经报告的', [t1.ok, /timed out/.test(t1.error), t1.steps.map((x) => x.index)], [false, true, [0, 1]]);
+    eq('超时也记在问答里：父工单和已建的两步', [plan().parent, plan().steps.map((x) => x.ticket?.note ?? null)], ['P-1', ['T-0', 'T-1', null, null]]);
+    const t2 = await (await pp([2, 3])).json();
+    eq('重试：接着用父工单，只建没建的两步', [t2.ok, t2.parent, t2.steps.map((x) => x.index), plan().steps.map((x) => x.ticket?.note ?? null)], [true, 'P-1', [2, 3], ['T-0', 'T-1', 'T-2', 'T-3']]);
   } finally { srv.kill(); }
 }
 fs.rmSync(root, { recursive: true, force: true });

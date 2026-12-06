@@ -9,7 +9,7 @@
 //     "hint": "什么时候该提议这个动作（给 AI 看的一句话）",
 //     "args": { "title": "一句话标题", "note": "要记什么" },   // AI 要填的参数：名字 → 说明（给 AI 看的）
 //     "for": "plan",                          // 可选：这个动作只给「拆成几步」（plan）用；不写就是给「接下来」用
-//     "run": { "type": "command", "argv": ["/绝对路径/脚本", "参数"], "env": { "变量": "值" } }   // 或 file、webhook，见下；env 只有 command 有，给命令加几个环境变量（项目、标签这类设置）
+//     "run": { "type": "command", "argv": ["/绝对路径/脚本", "参数"], "env": { "变量": "值" }, "timeoutSec": 120 }   // 或 file、webhook，见下；env、timeoutSec 只有 command 有：给命令加几个环境变量（项目、标签这类设置），和最多跑多久（默认 30 秒；plan 动作默认按步数算）
 // } ] }
 //
 // run 有三种：
@@ -17,7 +17,7 @@
 //   file：往 path 这个文件末尾加一行 JSON。
 //   webhook：把同一份 JSON POST 到 url。
 // 给动作的 JSON：{ action, args, context: { topic: {slug, title}, question, answer, page } }；plan 动作还有 plan: { goal, parent, steps: [{ index, title, done, create, ticket }] }。
-// plan 动作的命令在标准输出写 {"note","parent":"父工单编号","steps":[{"index":0,"note":"第 1 步的工单编号","url":"…"}]}；中途失败（退出码不是 0）也可以把已经做成的写在标准输出，页面会记下，重试时不再重做。写 "dry":true 表示只是试运行，什么都不记。
+// plan 动作的命令在标准输出写 {"note","parent":"父工单编号","steps":[{"index":0,"note":"第 1 步的工单编号","url":"…"}]}。每建好一个工单就写一行（每一行是到那时为止的全部结果），最后一行为准：命令中途失败（退出码不是 0）、或者超时被停掉，已经写出的也会被记下，重试时不再重做。写 "dry":true 表示只是试运行，什么都不记。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -28,6 +28,14 @@ const str = (v) => typeof v === 'string' && v.trim();
 const RESERVED = new Set(['constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString']);
 const MAX_ARG = 2000;
 const MAX_OUT = 4000;
+const MAX_STDOUT = 20000;
+// 命令的标准输出：整份是一个 JSON 就用它；不是，就取最后一行能读的 JSON（命令每做完一步写一行，每一行都是到那时为止的全部结果）
+const lastJson = (out) => {
+  try { return JSON.parse(out); } catch { /* 看最后一行 */ }
+  const lines = out.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) { try { const j = JSON.parse(lines[i]); if (j && typeof j === 'object') return j; } catch { /* 往前找 */ } }
+  return null;
+};
 
 export const ACTIONS_FILE = (root) => path.join(root, 'actions.json');
 
@@ -46,7 +54,7 @@ export function loadActions(root) {
     // env：只收字符串，名字是大写字母、数字、下划线
     const env = {};
     if (r.type === 'command') for (const [k, v] of Object.entries(r.env && typeof r.env === 'object' ? r.env : {})) if (/^[A-Z_][A-Z0-9_]{0,59}$/.test(k) && typeof v === 'string') env[k] = v.slice(0, 500);
-    out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', for: a.for === 'plan' ? 'plan' : 'item', args, run: r.type === 'command' ? { ...r, env } : r });
+    out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', for: a.for === 'plan' ? 'plan' : 'item', args, run: r.type === 'command' ? { ...r, env, ...(Number.isInteger(r.timeoutSec) && r.timeoutSec >= 1 && r.timeoutSec <= 600 ? { timeoutSec: r.timeoutSec } : {}) } : r });
   }
   return out;
 }
@@ -105,16 +113,17 @@ export async function runAction(action, payload, { cwd, timeoutMs = 30000 } = {}
       const child = spawn(r.argv[0], r.argv.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: true, env: { ...process.env, ...(r.env ?? {}), VL_ACTION: action.id } });
       const timer = setTimeout(() => {
         try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
-        finish({ ok: false, error: 'timed out after ' + Math.round(timeoutMs / 1000) + ' s; it may still have happened' });
+        // 超时也收下它已经报告过的（parent、steps），不然重试会把同样的工单再建一遍
+        const j = lastJson(out);
+        finish({ ok: false, error: 'timed out after ' + Math.round(timeoutMs / 1000) + ' s; it may still have happened', ...(j && typeof j === 'object' ? planResult(j) : {}) });
       }, timeoutMs);
-      child.stdout.on('data', (d) => { if (out.length < MAX_OUT) out += d; });
+      child.stdout.on('data', (d) => { out = (out + d).slice(-MAX_STDOUT); });
       child.stderr.on('data', (d) => { if (err.length < MAX_OUT) err += d; });
       child.on('error', (e) => finish({ ok: false, error: e.code === 'ENOENT' ? 'command not found: ' + r.argv[0] : e.message }));
       child.stdin.on('error', () => {});
       child.stdin.end(body);
       child.on('close', (code) => {
-        let j = null;
-        try { j = JSON.parse(out); } catch { /* 不是 JSON，当一句话 */ }
+        const j = lastJson(out); // 不是 JSON 的，当一句话
         // plan 动作：父工单编号、每一步的工单；失败时也收下已经做成的
         const extra = j && typeof j === 'object' ? planResult(j) : {};
         if (code !== 0) return finish({ ok: false, error: (err.trim() || (j ? '' : out.trim()) || 'exit ' + code).slice(-300), ...extra });

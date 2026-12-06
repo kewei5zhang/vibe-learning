@@ -89,7 +89,9 @@ const retells = [
     blocks: [{ t: 'text', md: '讲对了一半。' }, { t: 'view', kind: 'draw', title: '你讲的模型', alt: '一个框', svg: tinySvg('你讲的') }, { t: 'view', kind: 'draw', title: '改过来的模型', alt: '一个框', svg: tinySvg('改过来的'), kept: '9999-01-05T00:00:01Z' }] },
   { id: 'zz-r2', at: '9999-01-06T00:00:00Z', q: '为什么要先说结论？', thread: 'zz-rt', blocks: [{ t: 'text', md: '复述页里的追问。' }] },
 ];
-const qas = col('qa').concat([fixture], notes, retells);
+// 主页上排在样例前面的两个老回答，都带着拆成几步：一个已经建过工单（要一直留着），一个没建过（不是最后一个回答就不显示）
+const oldPlan = (id, at, ticket) => ({ id, at, q: '（排版检查用的老回答 ' + id + '）', blocks: [{ t: 'text', md: '老回答。' }, { t: 'plan', action: 'tickets', goal: '老计划 ' + id, steps: [{ title: '一步', check: '检查', ...(ticket ? { ticket: { at: '9999-01-01T00:00:00Z', note: 'OLD-1', url: '' } } : {}) }, { title: '再一步' }] }, { t: 'next', items: [{ kind: 'ask', label: '老的接着问', q: '？' }] }] });
+const qas = col('qa').concat([oldPlan('zz-old1', '9998-12-30T00:00:00Z', true), oldPlan('zz-old2', '9998-12-31T00:00:00Z', false)], [fixture], notes, retells);
 const DATA = { qa: qas };
 const KINDS = ['draw', 'steps', 'tree', 'web', 'flow', 'compare', 'cause', 'analogy', 'layers', 'instance', 'timeline', 'scale', 'formula'];
 
@@ -214,8 +216,10 @@ const runner = `<script>
       const boxes = pl.querySelectorAll('input[data-plpick]');
       const go = pl.querySelector('[data-plgo]');
       if (boxes.length !== 3 || !boxes[2].disabled || !boxes[2].checked || !/T-3/.test(pl.textContent)) out.push({ where: '拆成几步', kind: '三步的勾不对（第三步已经建过，应该勾着、不能改、带编号）', detail: pl.textContent.slice(0, 80) });
-      if (!go || !/建成工单/.test(go.textContent) || !/\(2\)/.test(go.textContent)) out.push({ where: '拆成几步', kind: '按钮应该写登记的名字和要建几步（2）', detail: go ? go.textContent : '' });
+      if (!go || !/建成工单/.test(go.textContent) || !/2/.test(go.textContent) || !/父工单|parent/.test(go.textContent)) out.push({ where: '拆成几步', kind: '按钮应该写登记的名字、要建几步（2），和还要多建一个父工单', detail: go ? go.textContent : '' });
       if (document.querySelector('#rail .card .plan')) out.push({ where: '拆成几步', kind: '侧栏的备注卡片里不该有拆成几步', detail: '' });
+      if (!document.querySelector('#main .qa[data-qa="zz-old1"] .plan') || !/OLD-1/.test(document.querySelector('#main .qa[data-qa="zz-old1"] .plan').textContent)) out.push({ where: '拆成几步', kind: '建过工单的拆成几步，不是最后一个回答也要留着', detail: '' });
+      if (document.querySelector('#main .qa[data-qa="zz-old2"] .plan, #main .qa[data-qa="zz-old1"] .next, #main .qa[data-qa="zz-old2"] .next')) out.push({ where: '拆成几步', kind: '没建过工单的老 plan、老回答的接下来，不该显示', detail: '' });
       // AI 写的 plan 要先洗：动作没登记成 plan 用的丢掉整块，少于两步丢掉，最多八步
       const L = window.__VL_CLEAN_PLAN;
       const two = [{ title: 'a' }, { title: 'b' }];
@@ -236,7 +240,7 @@ const runner = `<script>
       const boxes = pl ? pl.querySelectorAll('input[data-plpick]') : [];
       if (boxes.length !== 3 || !boxes[1].disabled) out.push({ where: '拆成几步', kind: '建过的那一步不该还能勾', detail: '' });
       const go = pl && pl.querySelector('[data-plgo]');
-      if (!go || !/\(0\)/.test(go.textContent) || !go.disabled) out.push({ where: '拆成几步', kind: '只剩没勾的一步时，按钮应该是（0）并且点不了', detail: go ? go.textContent : '' });
+      if (!go || !/0/.test(go.textContent) || /父工单|parent/.test(go.textContent) || !go.disabled) out.push({ where: '拆成几步', kind: '父工单建好、只剩没勾的一步时，按钮应该是 0 步、不再说父工单、点不了', detail: go ? go.textContent : '' });
     },
     () => {
       // 接下来：最后一个回答后面一排按钮，第一个是推荐的；动作按钮点了去找服务，成功了就变成「做过了」并带上结果的链接
