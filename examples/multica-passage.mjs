@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 例子：学习者在回答里选了一段字，点工具条上的按钮，Vibe Learning 先让 AI 起草标题和描述、学习者改完，这里就把它建成一个 Multica 工单（描述后面加上课的链接）。没有改过的标题和描述时（args 是空的），退回用选中的字、问题、回答拼一份。
 // 是 actions.json 里一个 for: passage 的 command 动作：Vibe Learning 把 JSON 从标准输入给它（passage.text 是选中的字，context 是问题、回答、页面），它在标准输出写 {"note","url"}。
-// 用 run.env 设置（都可选）：VL_MULTICA_PROJECT、VL_MULTICA_LABELS、VL_MULTICA_PRIORITY、VL_MULTICA_ISSUE_URL，意思和 multica-plan.mjs 一样；VL_DRY_RUN=1 只说要建什么，不建。
+// 用 run.env 设置（都可选）：VL_MULTICA_PROJECT、VL_MULTICA_LABELS、VL_MULTICA_PRIORITY、VL_MULTICA_ISSUE_URL，意思和 multica-plan.mjs 一样。想让页面上的工单编号是链接，就要设 VL_MULTICA_ISSUE_URL（比如 https://你的host/工作区/issues/{id}）；不设就只显示编号；VL_DRY_RUN=1 只说要建什么，不建。
 // 工单状态是 backlog、不指派：指派给 agent 的工单可能马上开始跑。点两次可能建两张：标题是 AI 起草的、每次不同，Multica 的重复标题检查拦不住；页面会在对话框里提醒这段已经建过工单。
 import { spawn } from 'node:child_process';
 
@@ -65,5 +65,5 @@ process.stdin.on('data', (d) => { raw += d; }).on('end', async () => {
     }
   }
   const url = env.VL_MULTICA_ISSUE_URL ? env.VL_MULTICA_ISSUE_URL.replace('{id}', encodeURIComponent(ident)) : '';
-  console.log(JSON.stringify({ note: `Created ${ident}` + (missing.length ? `; labels not added: ${missing.join(', ')}` : ''), ...(url ? { url } : {}) }));
+  console.log(JSON.stringify({ note: ident + (missing.length ? `; labels not added: ${missing.join(', ')}` : ''), ...(url ? { url } : {}) }));
 });

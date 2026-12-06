@@ -134,7 +134,7 @@ esac
     fs.writeFileSync(log, '');
     const pr = await go({ passage: { text: 'Pin the version first. Then upgrade.' }, context: { topic: { title: 'T' }, question: 'how do I upgrade?', answer: 'the long answer', page: 'http://x/p/' } }, { VL_MULTICA_PROJECT: 'Multica', VL_MULTICA_ISSUE_URL: 'https://m/{id}' });
     const pc = fs.readFileSync(log, 'utf8');
-    eq('选中的字建成一个工单：标题是第一句，放进项目，不指派', [JSON.parse(pr.out), /issue create --title Pin the version first\. /.test(pc), /--project 11111111/.test(pc), /--assignee/.test(pc)], [{ note: 'Created INFR-1', url: 'https://m/INFR-1' }, true, true, false]);
+    eq('选中的字建成一个工单：标题是第一句，放进项目，不指派', [JSON.parse(pr.out), /issue create --title Pin the version first\. /.test(pc), /--project 11111111/.test(pc), /--assignee/.test(pc)], [{ note: 'INFR-1', url: 'https://m/INFR-1' }, true, true, false]);
     eq('标题：中文句号后面没空格也能断句', /issue create --title 先固定版本。 --description/.test((fs.writeFileSync(log, ''), '') + (await go({ passage: { text: '先固定版本。然后升级。' }, context: {} }).then(() => fs.readFileSync(log, 'utf8')))), true);
     fs.writeFileSync(log, '');
     await go({ passage: { text: 'raw selection' }, args: { title: 'Edited title', description: 'Edited body' }, context: { page: 'http://x/p/', question: 'Q?' } });
