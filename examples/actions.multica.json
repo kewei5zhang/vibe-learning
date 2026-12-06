@@ -1,14 +1,15 @@
 {
   "actions": [
     {
-      "id": "record",
-      "label": "Record on my Multica board",
-      "hint": "The answer ends in something worth keeping as a task or a decision, for example a thing to try, a doubt to settle, or a follow-up with someone",
-      "args": {
-        "title": "One line, readable on its own, under 100 characters",
-        "note": "What to record and why, in a few sentences that make sense without this conversation"
-      },
-      "run": { "type": "command", "argv": ["node", "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-record.mjs"] }
+      "id": "tickets",
+      "label": "Create tickets in Multica",
+      "for": "plan",
+      "hint": "The answer teaches something that takes several separate steps to put into practice, not a concept to understand: propose 3 to 6 ordered steps",
+      "run": {
+        "type": "command",
+        "argv": ["node", "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-plan.mjs"],
+        "env": { "VL_MULTICA_PROJECT": "Multica", "VL_MULTICA_LABELS": "" }
+      }
     }
   ]
 }

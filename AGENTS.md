@@ -36,7 +36,7 @@
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
 | `actions.mjs` | 回答后面「接下来」里的动作：读学习者数据目录的 `actions.json`、运行（command、file、webhook 三种）、写进回答格式的那一段。格式写在文件开头 |
-| `examples/` | 动作的例子：`actions.multica.json` 和 `multica-record.mjs`（把一次「记下来」建成 Multica 的 backlog issue，`VL_DRY_RUN=1` 只打印不建） |
+| `examples/` | 动作的例子：`actions.multica.json` 和 `multica-plan.mjs`（把「拆成几步」建成 Multica 的父工单加分阶段的子工单，项目和标签在 `run.env` 里设，`VL_DRY_RUN=1` 只说不建） |
 | `check-actions.mjs` | `node check-actions.mjs`：查 `actions.json` 的读取、动作的运行、`/api/act` 认不认没登记的东西（另起一个服务，端口 4189） |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
@@ -69,6 +69,9 @@
 - 动作是学习者自己登记的（数据目录 `actions.json`，见 `actions.mjs`），仓库里不认识任何具体的系统。AI 只看得到 id、按钮上的字和参数名，看不到怎么运行；页面也一样。服务运行时，问题和回答取自存下的问答，参数只留动作声明过的名字，值一律是字符串，从标准输入交给命令，不拼进命令行。点击就是确认，AI 自己不会触发任何动作。
 - 页面把 AI 写的 `next` 先洗一遍（`cleanNext`）：没登记的动作丢掉、最多三项、没有 `q` 的 `ask` 丢掉。`check.mjs` 测这个，`check-actions.mjs` 测服务那一半。
 - 点一下只告诉服务「哪个问答的第几块的第几项」；动作和参数以存下的那一项为准，做成以后服务把 `done` 记进问答，做过的、正在做的都不会再做第二遍。动作按钮在点之前就把 AI 写的参数值露在按钮下面。
+- 「拆成几步」（`{"t":"plan",…}`，`answer-spec.md` 同名一节）：回答教的是要分几步去做的事时，AI 在「接下来」前面多写一块：目标加 3 到 6 步，每步有标题和 `check`（做到什么算完成）。页面上每步一个勾（默认都勾），按钮是登记的动作名加要建几步。点下去只告诉服务「哪个问答的第几块、勾了哪几步（下标）」；`plan` 里写的动作必须登记成 `"for": "plan"`，「接下来」里则不能用这种动作。
+- plan 动作的命令拿到 `plan: { goal, parent, steps: [{ index, title, check, create, ticket }] }`，回 `{ parent, steps: [{ index, note, url }] }`。服务把每一步的工单记在 `steps[i].ticket`、父工单记在 `plan.parent`；中途失败也记下已经建好的，重试时命令看得到 `ticket` 和 `parent`，只建剩下的。命令没报告每一个要建的步骤就算失败。`"dry": true` 什么都不记。
+- 动作命令的设置（项目、标签这类）放在 `actions.json` 里这个动作的 `run.env`，不让 AI 决定：它看不到你的项目和标签，会编。
 - 登记的动作会写进回答格式；`actions.json` 改了要刷新页面才生效（页面和 AI 看到的动作清单是打开页面时定的）。
 
 ## 改东西

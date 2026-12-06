@@ -184,6 +184,15 @@ button.trail-i:hover { color: var(--accent); }
 .nx small { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 2px; }
 .nx small.nxa { color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .nx small.nxa b { color: var(--ink-3); font-weight: 600; }
+.plan { align-self: stretch; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; background: var(--sheet); }
+.pl-h { font-size: 12.5px; color: var(--ink-3); }
+.pl-goal { font-weight: 600; font-size: 14.5px; }
+.pl-step { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.pl-step input { margin-top: 3px; }
+.pl-step small { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 1px; overflow-wrap: anywhere; }
+.pl-step.made { cursor: default; }
+.pl-t { color: var(--ok); }
+.pl-t a { color: inherit; }
 .nx.busy { opacity: .6; cursor: progress; }
 .nx.done { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); cursor: default; }
 .nx.done::before { content: '✓ '; }
@@ -848,6 +857,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   const mediaSrc = (src) => (/^media\/[^/]+$/.test(String(src)) ? 'media/' + encodeURIComponent(String(src).slice(6)) : '');
   // 正在运行的动作（问答 id:第几块:第几项）
   const NX_BUSY = new Set();
+  // 拆成几步里，学习者取消了勾的那些（问答 id:第几块:第几步）
+  const PL_OFF = new Set();
   // key：这一块是哪个问答的第几块，折叠块靠它记住开着没有
   function blockHTML(b, key) {
     if (!b) return '';
@@ -865,6 +876,23 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (b.t === 'saved') {
       const name = String(b.path).replace(/^\.?\/?files\//, '');
       return '<button type="button" class="saved" data-file="' + esc(name) + '">' + i18n('已存到资料：') + esc(name) + (b.note ? '<small>' + esc(b.note) + '</small>' : '') + '</button>';
+    }
+    // 拆成几步：每步一个勾（默认都勾），点按钮把勾着的建成工单；建过的显示工单编号，不再能勾
+    if (b.t === 'plan' && key) {
+      const steps = arr(b.steps);
+      const reg = ACTIONS.find((a) => a.id === b.action);
+      const todo = steps.filter((st, i) => !st.ticket && !PL_OFF.has(key + ':' + i)).length;
+      const busy = NX_BUSY.has(key + ':plan');
+      const link = (t) => (t.url && /^https?:\/\//.test(t.url) ? '<a href="' + esc(t.url) + '" target="_blank" rel="noopener">' + esc(t.note || t.url) + '</a>' : esc(t.note || ''));
+      const rows = steps.map((st, i) => {
+        const id = key + ':' + i;
+        const t = st.ticket && typeof st.ticket === 'object' ? st.ticket : null;
+        return '<label class="pl-step' + (t ? ' made' : '') + '"><input type="checkbox" data-plpick="' + esc(id) + '"' + (t || !PL_OFF.has(id) ? ' checked' : '') + (t || busy ? ' disabled' : '') + '><span><b>' + esc(st.title) + '</b>' +
+          (st.check ? '<small>' + i18n('做到什么算完成：') + esc(st.check) + '</small>' : '') + (t ? '<small class="pl-t">✓ ' + link(t) + '</small>' : '') + '</span></label>';
+      }).join('');
+      const unmade = steps.some((st) => !st.ticket);
+      return '<div class="plan"><div class="pl-h">' + i18n('拆成几步') + '</div><div class="pl-goal">' + esc(b.goal) + (b.parent ? '<small class="pl-t">' + esc(b.parent) + '</small>' : '') + '</div>' + rows +
+        (unmade && reg ? '<button type="button" class="nx act main' + (busy ? ' busy' : '') + '" data-plgo="' + esc(key) + '"' + (busy || !todo ? ' disabled' : '') + '>' + esc(reg.label) + ' (' + todo + ')</button>' : '') + '</div>';
     }
     // 接下来：key 是 问答 id:第几块；还在写的回答没有 key，不画
     if (b.t === 'next' && key) {
@@ -945,7 +973,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const label = String(it.label).trim().slice(0, 60);
       if (it.kind === 'ask' && str(it.q)) items.push({ kind: 'ask', label, q: String(it.q).trim().slice(0, 300) });
       else if (it.kind === 'action') {
-        const act = ACTIONS.find((a) => a.id === it.action);
+        const act = ACTIONS.find((a) => a.id === it.action && a.for !== 'plan');
         if (!act) continue;
         const args = {};
         for (const k of Object.keys(act.args)) args[k] = it.args && typeof it.args === 'object' && Object.hasOwn(it.args, k) && it.args[k] != null ? String(it.args[k]).slice(0, 2000) : '';
@@ -954,7 +982,18 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
     return items.length ? { t: 'next', items } : null;
   }
-  if (window.__VL_DATA) window.__VL_CLEAN_NEXT = cleanNext; // check.mjs 用
+  // 「拆成几步」：2 到 8 步；action 只认登记成 for: plan 的动作，没有就整块丢掉。每一步有标题和「做到什么算完成」
+  function cleanPlan(o) {
+    const reg = ACTIONS.find((a) => a.id === o.action && a.for === 'plan');
+    if (!reg || !str(o.goal)) return null;
+    const steps = [];
+    for (const st of arr(o.steps)) {
+      if (!st || typeof st !== 'object' || !str(st.title) || steps.length >= 8) continue;
+      steps.push({ title: String(st.title).trim().slice(0, 160), check: str(st.check) ? String(st.check).trim().slice(0, 240) : '' });
+    }
+    return steps.length >= 2 ? { t: 'plan', action: reg.id, goal: String(o.goal).trim().slice(0, 200), steps } : null;
+  }
+  if (window.__VL_DATA) { window.__VL_CLEAN_NEXT = cleanNext; window.__VL_CLEAN_PLAN = cleanPlan; } // check.mjs 用
   function toBlocks(objs, raw) {
     const blocks = [];
     for (const o of objs) {
@@ -963,6 +1002,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       else if (o.t === 'view' && RENDER[o.kind]) blocks.push(o);
       else if (o.t === 'saved' && str(o.path)) blocks.push({ t: 'saved', path: String(o.path), note: String(o.note || '') });
       else if (o.t === 'next') { const nb = cleanNext(o); if (nb) blocks.push(nb); }
+      else if (o.t === 'plan') { const pb = cleanPlan(o); if (pb) blocks.push(pb); }
     }
     if (!blocks.length && str(raw)) blocks.push({ t: 'text', md: String(raw).trim() });
     return blocks;
@@ -1203,6 +1243,30 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     NX_BUSY.delete(id);
     renderStream();
   }
+  // 点了「拆成几步」的按钮：把勾着的、还没建的几步交给服务（只说下标），服务把建好的工单记在问答里
+  async function runPlan(key) {
+    const [qid, bi] = String(key).split(':');
+    const qa = qaById(qid);
+    const b = qa && arr(qa.blocks)[+bi];
+    if (!b || b.t !== 'plan' || NX_BUSY.has(key + ':plan')) return;
+    const idx = arr(b.steps).map((st, i) => i).filter((i) => !b.steps[i].ticket && !PL_OFF.has(key + ':' + i));
+    if (!idx.length) return;
+    NX_BUSY.add(key + ':plan');
+    renderStream();
+    try {
+      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: qa.id, block: +bi, steps: idx }) });
+      const j = await r.json().catch(() => ({}));
+      if (j && !j.dry) {
+        // 中途失败也会带回已经建好的：记下，再点就只建剩下的
+        if (j.parent && !b.parent) b.parent = String(j.parent);
+        for (const x of arr(j.steps)) if (idx.includes(x.index) && b.steps[x.index]) b.steps[x.index].ticket = { at: now(), note: String(x.note || ''), url: String(x.url || '') };
+      }
+      if (j && j.dry) toast(String(j.note || 'dry run'));
+      else if (!j || !j.ok) toast(i18n('没做成：') + ((j && j.error) || ''));
+    } catch { toast(i18n('没做成：服务没有回应')); }
+    NX_BUSY.delete(key + ':plan');
+    renderStream();
+  }
   async function settle(p, blocks, interrupted) {
     S.pending = null;
     const qa = { id: newId(), at: now(), q: p.q, thread: p.t || undefined, near: p.near || undefined, anchor: p.anchor || undefined, retell: p.retell || undefined, blocks, interrupted: interrupted || undefined };
@@ -1244,7 +1308,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     // 接下来只在这一页最后一个回答上放；复述页上不放
     const last = pageQAs(t).slice(-1)[0];
     const inner = blocks.map((b, i) => {
-      if (b.t === 'next' && (inRetell || !last || last.id !== qa.id)) return '';
+      if ((b.t === 'next' || b.t === 'plan') && (inRetell || !last || last.id !== qa.id)) return '';
       let h = blockHTML(b, qa.id + ':' + i);
       if (b.t === 'view' && b.kind === 'steps') h = keySteps(h, qa.id + ':' + i);
       if (!inRetell || i >= arr(qa.blocks).length || b.t !== 'view' || b.kind !== 'draw' || !h) return h;
@@ -1354,7 +1418,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const draft = S.draft && S.draft.t === n.t;
     const count = qs.length + (pend ? 1 : 0);
     // 卡片里的一步步的图也记着翻到哪一页，和整页里同一个回答用同一个记号
-    let body = qs.map((q) => '<div class="cq">' + esc(q.q) + '</div><div class="ca">' + arr(q.blocks).filter((b) => b.t !== 'next').map((b, i) => keyedBlockHTML(b, q.id + ':' + i)).join('') + '</div>').join('');
+    let body = qs.map((q) => '<div class="cq">' + esc(q.q) + '</div><div class="ca">' + arr(q.blocks).filter((b) => b.t !== 'next' && b.t !== 'plan').map((b, i) => keyedBlockHTML(b, q.id + ':' + i)).join('') + '</div>').join('');
     if (pend) body += '<div class="cq">' + esc(S.pending.q) + '</div><div class="ca" id="pending">' + pendingInner() + '</div>';
     const btns = (count > 1 ? '<span>' + i18n('{n} 条问答', { n: count }) + '</span>' : '<span></span>') +
       (draft && !pend ? i18n('<button type="button" class="linkish" data-cancel>取消</button>') : qs.length ? '<span class="card-acts">' + cpickHTML(n.t, 'cpick') + delHTML(n.t) + '</span>' : '');
@@ -2196,6 +2260,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (gq) { const src = qaById(gq.dataset.goqa); if (src) navigate(pageOf(src), { qa: src.id }); return; }
     const go = x.closest('[data-go]');
     if (go) { closeMap(); navigate(go.dataset.go, { qa: go.dataset.qa, mark: go.dataset.mark != null ? +go.dataset.mark : null, in: go.dataset.in }); return; }
+    const pp = x.closest('[data-plpick]');
+    if (pp) { if (pp.checked) PL_OFF.delete(pp.dataset.plpick); else PL_OFF.add(pp.dataset.plpick); renderStream(); return; }
+    const pg = x.closest('[data-plgo]');
+    if (pg) { runPlan(pg.dataset.plgo); return; }
     const nx = x.closest('[data-nx]');
     if (nx) { if (!x.closest('a')) runNext(nx.dataset.nx); return; }
     const s = x.closest('[data-starter]');

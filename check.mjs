@@ -25,7 +25,7 @@ if (lint.errors.length) {
 // 页面从本机服务的 /_vendor/ 取开源库；这里用 file:// 打开，换成 vendor/ 的文件地址
 // 语言用环境变量 VIBE_LEARNING_LANG 指定（默认中文）：两种语言各跑一遍
 // 登记了一个动作，好检查「接下来」里的动作按钮
-const ACTIONS = [{ id: 'record', label: '记下来', hint: '', args: { title: '', note: '' } }];
+const ACTIONS = [{ id: 'record', label: '记下来', hint: '', for: 'item', args: { title: '', note: '' } }, { id: 'tickets', label: '建成工单', hint: '', for: 'plan', args: {} }];
 const pageHtml = renderTopic(dir, loadLocale(normalizeLang(process.env.VIBE_LEARNING_LANG) || DEFAULT_LANG), ACTIONS).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
 const chrome = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -70,6 +70,7 @@ const fixture = {
     { t: 'view', kind: 'steps', title: '边讲边画', alt: '三页，话在图里', steps: [{ say: '第一页的话' }, { say: '第二页的话' }, { say: '第三页的话' }], svg: '<svg viewBox="0 0 600 120"><g data-say="1"><text x="20" y="30">第一页的话</text></g><g data-step="2"><rect x="300" y="40" width="120" height="30" rx="6" style="fill:var(--accent-soft)"/></g><g data-say="2"><text x="20" y="60">第二页的话</text></g><g data-say="3"><text x="20" y="90">第三页的话</text></g></svg>' },
     { t: 'img', items: [{ src: 'media/样例.jpg', caption: '一张截图的说明，长一点看看换行' }, { src: 'media/样例二.jpg', caption: '第二张' }] },
     { t: 'fold', kind: 'quiz', title: 'Q1　一道自测题，题目比较长，看看折起来的时候怎么换行', md: '答案。' },
+    { t: 'plan', action: 'tickets', goal: '把检查样例跑通', steps: [{ title: '第一步', check: '一句能检查的话' }, { title: '第二步', check: '再一句' }, { title: '第三步，已经建过', check: '', ticket: { at: '9999-01-01T00:00:00Z', note: 'T-3', url: 'https://board.example/T-3' } }] },
     { t: 'next', items: [{ kind: 'ask', label: '接着问：为什么要先说结论', q: '为什么要先说结论？' }, { kind: 'ask', label: '换个情况会怎样' , q: '换个情况会怎样？' }, { kind: 'action', label: '记到我的看板', action: 'record', args: { title: '样例', note: '一句话' + '很长'.repeat(120) + '尾巴' } }] },
   ],
 };
@@ -206,6 +207,37 @@ const runner = `<script>
   };
   const steps = [
     () => checkStream(),
+    () => {
+      // 拆成几步：每步一个勾（默认都勾），建过的显示编号且不能勾；按钮上是登记的名字和要建几步；取消一个勾、点按钮，只把还勾着的发给服务
+      const pl = document.querySelector('#main .qa[data-qa="zz-check"] .plan');
+      if (!pl) { out.push({ where: '拆成几步', kind: '没画出来', detail: '' }); return; }
+      const boxes = pl.querySelectorAll('input[data-plpick]');
+      const go = pl.querySelector('[data-plgo]');
+      if (boxes.length !== 3 || !boxes[2].disabled || !boxes[2].checked || !/T-3/.test(pl.textContent)) out.push({ where: '拆成几步', kind: '三步的勾不对（第三步已经建过，应该勾着、不能改、带编号）', detail: pl.textContent.slice(0, 80) });
+      if (!go || !/建成工单/.test(go.textContent) || !/\(2\)/.test(go.textContent)) out.push({ where: '拆成几步', kind: '按钮应该写登记的名字和要建几步（2）', detail: go ? go.textContent : '' });
+      if (document.querySelector('#rail .card .plan')) out.push({ where: '拆成几步', kind: '侧栏的备注卡片里不该有拆成几步', detail: '' });
+      // AI 写的 plan 要先洗：动作没登记成 plan 用的丢掉整块，少于两步丢掉，最多八步
+      const L = window.__VL_CLEAN_PLAN;
+      const two = [{ title: 'a' }, { title: 'b' }];
+      if (L({ action: 'record', goal: 'g', steps: two }) || L({ action: 'nope', goal: 'g', steps: two }) || L({ action: 'tickets', goal: 'g', steps: [{ title: 'a' }] }) || L({ action: 'tickets', steps: two })) out.push({ where: '拆成几步', kind: '洗 plan：没登记成 plan 用的动作、不到两步、没有 goal，应该整块丢掉', detail: '' });
+      const c = L({ action: 'tickets', goal: 'g', steps: Array.from({ length: 12 }, (_, i) => ({ title: 't' + i, check: 'c', evil: 'x' })) });
+      if (!c || c.steps.length !== 8 || 'evil' in c.steps[0]) out.push({ where: '拆成几步', kind: '洗 plan：最多八步、只留标题和 check', detail: JSON.stringify(c) });
+      if (window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'tickets' }] })) out.push({ where: '拆成几步', kind: '「接下来」里不该能用 plan 用的动作', detail: '' });
+      window.__VL_PLANREQ = null;
+      window.fetch = async (u, init) => { window.__VL_PLANREQ = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, parent: 'T-1', note: 'x', steps: [{ index: 1, note: 'T-2', url: 'https://board.example/T-2' }] }) }; };
+      boxes[0].click();
+      document.querySelector('#main .qa[data-qa="zz-check"] [data-plgo]').click();
+    },
+    () => {
+      const pl = document.querySelector('#main .qa[data-qa="zz-check"] .plan');
+      const r = window.__VL_PLANREQ;
+      if (!r || r.u !== 'api/act' || r.body.qa !== 'zz-check' || JSON.stringify(r.body.steps) !== '[1]' || Object.keys(r.body).length !== 3) out.push({ where: '拆成几步', kind: '取消第一个勾后点按钮，只该把还勾着的那一步（下标 1）交给服务', detail: JSON.stringify(r) });
+      if (!pl || !/T-1/.test(pl.textContent) || !pl.querySelector('a[href="https://board.example/T-2"]')) out.push({ where: '拆成几步', kind: '建完以后，没显示父工单编号、第二步的编号和链接', detail: pl ? pl.textContent.slice(0, 120) : '' });
+      const boxes = pl ? pl.querySelectorAll('input[data-plpick]') : [];
+      if (boxes.length !== 3 || !boxes[1].disabled) out.push({ where: '拆成几步', kind: '建过的那一步不该还能勾', detail: '' });
+      const go = pl && pl.querySelector('[data-plgo]');
+      if (!go || !/\(0\)/.test(go.textContent) || !go.disabled) out.push({ where: '拆成几步', kind: '只剩没勾的一步时，按钮应该是（0）并且点不了', detail: go ? go.textContent : '' });
+    },
     () => {
       // 接下来：最后一个回答后面一排按钮，第一个是推荐的；动作按钮点了去找服务，成功了就变成「做过了」并带上结果的链接
       const nx = document.querySelectorAll('#main .qa[data-qa="zz-check"] .next .nx');
@@ -726,7 +758,7 @@ let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
   let dom = '';
   try {
-    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=30000', '--dump-dom', 'file://' + file],
+    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=40000', '--dump-dom', 'file://' + file],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
   } catch (e) {
     console.error(`${label}：Chrome 没跑完（${e.message.split('\n')[0]}）`);

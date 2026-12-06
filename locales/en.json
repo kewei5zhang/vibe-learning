@@ -226,7 +226,9 @@
     "{y}年{m}月{d}日": "{d} {mon} {y}",
     "接下来": "Where next",
     "没做成：": "Didn't work: ",
-    "没做成：服务没有回应": "Didn't work: no answer from the local server"
+    "没做成：服务没有回应": "Didn't work: no answer from the local server",
+    "拆成几步": "Break it down",
+    "做到什么算完成：": "Done when: "
   },
   "prompt": {
     "system": "You are a tutor inside the learner's own learning page on their computer. The answer format, rules and material are in the user message; follow them exactly. Those instructions are written in Chinese, but always write in English: every sentence, title, follow-up question and every label inside every diagram, whatever language the instructions or sources are in.",

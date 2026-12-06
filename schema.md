@@ -70,7 +70,9 @@
       { "kind": "ask", "label": "按钮上的字", "q": "点了就替他问出去的话" },
       { "kind": "action", "label": "按钮上的字", "action": "actions.json 里的 id", "args": { "title": "…" },
         "done": { "at": "点了、做成的时间", "note": "动作回的话", "url": "动作回的链接，可以没有" } }  /* done 是做成以后页面加的 */
-    ] }
+    ] },
+    { "t": "plan", "action": "登记成 for: plan 的动作 id", "goal": "做完要达到什么", "parent": "建好后写上：父工单编号",
+      "steps": [ { "title": "一步", "check": "做到什么算完成", "ticket": { "at": "建好的时间", "note": "工单编号", "url": "链接，可以没有" } } ] }  /* 回答里「拆成几步」，ticket 和 parent 是建好以后服务加的 */
   ],
   "interrupted": true,                 // 可选：回答中途断了，存下的是收到的部分
   "marks": [                           // 可选：学习者在这个回答里标黄的地方

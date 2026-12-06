@@ -60,6 +60,26 @@ eq('继承来的键不当参数值', cleanArgs({ args: { title: '', toString: ''
 await runAction(acts[1], { action: 'file', args: { title: 'F' } });
 eq('file 往末尾加一行', fs.readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l).args.title), ['F']);
 
+// plan 动作：for、env、回话里的 parent 和 steps，失败时也带回已经做成的
+{
+  write([
+    { id: 'pl', label: '建工单', for: 'plan', run: { type: 'command', argv: [process.execPath, script], env: { VL_T: 'hello', 'bad name': 'x', LOW: 5 } } },
+    { id: 'it', label: 'x', run: { type: 'file', path: out } },
+  ]);
+  const [pl, it] = loadActions(root);
+  eq('for', [pl.for, it.for], ['plan', 'item']);
+  eq('env 只留大写名字、字符串值', pl.run.env, { VL_T: 'hello' });
+  eq('给页面的带 for', publicActions([pl, it]).map((a) => a.for), ['plan', 'item']);
+  const note = actionsNote([pl, it]);
+  eq('回答格式里 plan 动作单独列', [/「接下来」里的 action 只能用下面这些 id[\s\S]*`it`/.test(note), /plan）的 action 只能用下面这些 id[\s\S]*`pl`/.test(note), /`it`[\s\S]*`pl`/.test(note)], [true, true, true]);
+  const pscript = path.join(root, 'plan-out.mjs');
+  fs.writeFileSync(pscript, "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.stringify({note:process.env.VL_T,parent:'P-1',steps:[{index:1,note:'T-1',url:'https://b/1'},{index:'x',note:'bad'},{index:2,note:'T-2',url:'javascript:1'}],dry:true,evil:1}));process.exit(Number(process.env.EXIT||0))})\n");
+  const base = { id: 'p', args: {}, run: { type: 'command', argv: [process.execPath, pscript], env: { VL_T: 'hi' } } };
+  eq('run.env 传给命令，steps 只留下标对的、链接只留 http', await runAction(base, {}, { cwd: root }), { ok: true, note: 'hi', parent: 'P-1', steps: [{ index: 1, note: 'T-1', url: 'https://b/1' }, { index: 2, note: 'T-2' }], dry: true });
+  const bad = await runAction({ ...base, run: { ...base.run, env: { VL_T: 'hi', EXIT: '3' } } }, {}, { cwd: root });
+  eq('失败时也带回已经做成的', [bad.ok, bad.parent, bad.steps.length], [false, 'P-1', 2]);
+}
+
 // 页面：回答格式里有动作、页面里没有 run；数据里写着占位符也不会被换第二次
 {
   const dir = path.join(root, 'proj');
@@ -112,6 +132,46 @@ eq('file 往末尾加一行', fs.readFileSync(out, 'utf8').trim().split('\n').ma
     fs.writeFileSync(qf, JSON.stringify(q));
     const both = await Promise.all([post(at(3)), new Promise((res) => setTimeout(res, 200)).then(() => post(at(3)))]);
     eq('正在做的时候再点：第一下成、第二下被拒', both.map((x) => x.status), [200, 409]);
+
+    // ---- plan ----
+    const planScript = path.join(root, 'plan.mjs');
+    fs.writeFileSync(planScript, `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s).plan;const g=p.goal;const mk=p.steps.filter(x=>x.create&&!x.ticket);
+if(g==='dry'){console.log(JSON.stringify({dry:true,note:'dry run',parent:'P-D',steps:mk.map(x=>({index:x.index,note:'D-'+x.index}))}));return}
+if(g==='silent'){console.log(JSON.stringify({note:'x'}));return}
+const seen=p.steps.filter(x=>x.ticket).map(x=>x.ticket.note).join('+');
+const done=[];for(const x of mk){if(g==='partial'&&x.index===2){console.log(JSON.stringify({parent:p.parent||'P-1',steps:done}));console.error('boom at 3');process.exit(1)}done.push({index:x.index,note:'T-'+x.index,url:'https://b/'+x.index})}
+console.log(JSON.stringify({note:'seen:'+seen+' parent:'+p.parent,parent:p.parent||'P-1',steps:done}))})\n`);
+    write([{ id: 'file', label: '写文件', args: { title: '' }, run: { type: 'file', path: out } }, { id: 'pl', label: '建工单', for: 'plan', run: { type: 'command', argv: [process.execPath, planScript] } }]);
+    const planQa = (goal, extra = {}) => fs.writeFileSync(qf, JSON.stringify({ id: 'q1', at: '2026-01-01T00:00:00Z', q: '存下来的问题', blocks: [{ t: 'text', md: '回答' }, { t: 'plan', action: 'pl', goal, steps: [{ title: 'a', check: 'ca' }, { title: 'b' }, { title: 'c' }], ...extra }, { t: 'next', items: [{ kind: 'action', label: 'L', action: 'pl' }, { kind: 'action', label: 'L', action: 'file', args: {} }] }] }));
+    const plan = () => JSON.parse(fs.readFileSync(qf, 'utf8')).blocks[1];
+    const pp = (steps) => post({ qa: 'q1', block: 1, steps });
+    planQa('go');
+    eq('「接下来」里不能用 plan 用的动作', (await post({ qa: 'q1', block: 2, item: 0 })).status, 404);
+    eq('没勾任何一步', (await pp([])).status, 409);
+    eq('下标不对的丢掉，剩下没有就是没事可做', (await pp([-1, 9, 'x', 1.5])).status, 409);
+    const a = await pp([0, 1]);
+    eq('建两步', await a.json(), { ok: true, note: 'seen: parent:', parent: 'P-1', steps: [{ index: 0, note: 'T-0', url: 'https://b/0' }, { index: 1, note: 'T-1', url: 'https://b/1' }] });
+    eq('工单记在问答里', [plan().parent, plan().steps.map((x) => x.ticket?.note ?? null)], ['P-1', ['T-0', 'T-1', null]]);
+    eq('建过的不再建', (await pp([0, 1])).status, 409);
+    const b = await (await pp([0, 1, 2])).json();
+    eq('只建剩下的一步，命令看得到已经建过的和父工单', [b.note, b.steps.map((x) => x.index)], ['seen:T-0+T-1 parent:P-1', [2]]);
+    planQa('partial');
+    const c = await pp([0, 1, 2]);
+    const cj = await c.json();
+    eq('中途失败：说失败，也带回做成的', [cj.ok, cj.error, cj.steps.map((x) => x.index)], [false, 'boom at 3', [0, 1]]);
+    eq('做成的已经记下，父工单也记下', [plan().parent, plan().steps.map((x) => x.ticket?.note ?? null)], ['P-1', ['T-0', 'T-1', null]]);
+    planQa('go', { parent: 'P-9', steps: [{ title: 'a', ticket: { note: 'T-0' } }, { title: 'b', ticket: { note: 'T-1' } }, { title: 'c' }] });
+    eq('重试：接着用父工单，只建没建的', ((await (await pp([2])).json()).note), 'seen:T-0+T-1 parent:P-9');
+    planQa('dry');
+    eq('试运行什么都不记', [(await (await pp([0, 1, 2])).json()).dry, plan().steps.some((x) => x.ticket), plan().parent ?? null], [true, false, null]);
+    planQa('silent');
+    const e = await (await pp([0])).json();
+    eq('命令没说建了哪几步：算失败，不记', [e.ok, /did not report/.test(e.error), plan().steps.some((x) => x.ticket)], [false, true, false]);
+    planQa('go', { action: 'file' });
+    eq('plan 里写的动作不是 for: plan 就不认', (await pp([0])).status, 404);
+    planQa('go');
+    const [r1, r2] = await Promise.all([pp([0]), new Promise((res) => setTimeout(res, 5)).then(() => pp([0]))]);
+    eq('同时点两下：只建一遍', [r1.status, r2.status].sort(), [200, 409].sort());
   } finally { srv.kill(); }
 }
 fs.rmSync(root, { recursive: true, force: true });

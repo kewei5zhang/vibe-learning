@@ -473,32 +473,48 @@ const ACT_BUSY = new Set();
 async function act(req, res, dir, slug) {
   const body = await readBody(req, res);
   if (body === undefined) return;
-  // 页面只说「哪个问答的第几块的第几项」；动作、参数都从存下的问答里取，不信页面传来的
+  // 页面只说「哪个问答的第几块（的第几项）」；动作、参数都从存下的问答里取，不信页面传来的
   const f = ID.test(body?.qa ?? '') ? path.join(dir, 'data', 'qa', body.qa + '.json') : null;
   const qa = f ? readJson(f) : null;
   if (!qa) return json(res, 404, { error: 'unknown_qa' });
   const block = Array.isArray(qa.blocks) ? qa.blocks[body.block] : null;
-  const item = block?.t === 'next' && Array.isArray(block.items) ? block.items[body.item] : null;
-  if (item?.kind !== 'action') return json(res, 404, { error: 'unknown_item' });
-  const action = loadActions(ROOT).find((a) => a.id === item.action);
+  const plan = block?.t === 'plan' ? block : null;
+  const item = !plan && block?.t === 'next' && Array.isArray(block.items) ? block.items[body.item] : null;
+  if (!plan && item?.kind !== 'action') return json(res, 404, { error: 'unknown_item' });
+  // plan 只能用登记成 for: plan 的动作，「接下来」只能用不是 plan 的
+  const action = loadActions(ROOT).find((a) => a.id === (plan ? plan.action : item.action) && (a.for === 'plan') === !!plan);
   if (!action) return json(res, 404, { error: 'unknown_action' });
-  // 做过的不再做；正在做的也不再做第二遍（动作可能是建 issue 这类做两遍就重复的事）
-  const key = `${slug}/${body.qa}/${body.block}/${body.item}`;
-  if (item.done) return json(res, 409, { error: 'already_done' });
+  // 做过的不再做；正在做的也不再做第二遍（动作可能是建工单这类做两遍就重复的事）
+  const key = `${slug}/${body.qa}/${body.block}/${plan ? 'plan' : body.item}`;
+  if (item?.done) return json(res, 409, { error: 'already_done' });
+  // plan：学习者勾了哪几步（下标），已经建过的不再建
+  const steps = plan && Array.isArray(plan.steps) ? plan.steps : [];
+  const todo = plan ? [...new Set(Array.isArray(body.steps) ? body.steps : [])].filter((i) => Number.isInteger(i) && i >= 0 && i < steps.length && !steps[i]?.ticket).sort((x, y) => x - y) : [];
+  if (plan && !todo.length) return json(res, 409, { error: 'nothing_to_do' });
   if (ACT_BUSY.has(key)) return json(res, 409, { error: 'busy' });
   ACT_BUSY.add(key);
   try {
     const topic = readJson(path.join(dir, 'topic.json')) ?? {};
     const answer = qa.blocks.filter((b) => b?.t === 'text' && typeof b.md === 'string').map((b) => b.md).join('\n\n').slice(0, 4000);
-    const args = cleanArgs(action, item.args);
-    const r = await runAction(action, { action: action.id, args, context: { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` } }, { cwd: ROOT });
-    // 留一行日志：什么时候、哪个动作、成没成（参数里的内容不写进日志）
+    const args = cleanArgs(action, plan ? {} : item.args);
+    const payload = { action: action.id, args, context: { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` } };
+    // 每一步带上：下标、标题、做到什么算完成、这次要不要建、建过了的工单（命令用它跳过，重试不重复）
+    if (plan) payload.plan = { goal: plan.goal, parent: plan.parent || '', steps: steps.map((st, i) => ({ index: i, title: st.title, check: st.check || '', create: todo.includes(i), ticket: st.ticket ? { note: st.ticket.note, url: st.ticket.url } : null })) };
+    let r = await runAction(action, payload, { cwd: ROOT });
+    // plan：要建的每一步都得有回报，不然下次重试可能重复建
+    if (plan && r.ok && !r.dry && todo.some((i) => !r.steps?.some((x) => x.index === i))) r = { ...r, ok: false, error: 'the command did not report every step it made' };
+    // 留一行日志：什么时候、哪个动作、成没成（参数和内容不写进日志）
     console.log(`${new Date().toISOString()} action ${action.id} ${slug}/${body.qa} ${r.ok ? 'ok' : 'failed: ' + r.error}`);
-    // 成了就记在问答里：做过了，结果是什么。重新读一遍再写，别盖掉页面这期间存的别的东西
-    if (r.ok) {
+    // 成了就记在问答里：做过了，结果是什么；plan 中途失败也记下已经建好的。重新读一遍再写，别盖掉页面这期间存的别的东西
+    if (!r.dry && (r.ok || (plan && (r.steps?.length || r.parent)))) {
       const cur = readJson(f);
-      const it = cur?.blocks?.[body.block]?.items?.[body.item];
-      if (it?.kind === 'action') { it.done = { at: new Date().toISOString(), note: r.note ?? '', url: r.url ?? '' }; writeJson(f, cur); }
+      const cb = cur?.blocks?.[body.block];
+      const at = new Date().toISOString();
+      if (plan && cb?.t === 'plan') {
+        if (r.parent && !cb.parent) cb.parent = r.parent;
+        for (const x of r.steps ?? []) if (todo.includes(x.index) && cb.steps?.[x.index]) cb.steps[x.index].ticket = { at, note: x.note, url: x.url ?? '' };
+        writeJson(f, cur);
+      } else if (!plan && r.ok && cb?.items?.[body.item]?.kind === 'action') { cb.items[body.item].done = { at, note: r.note ?? '', url: r.url ?? '' }; writeJson(f, cur); }
     }
     return json(res, 200, r);
   } finally { ACT_BUSY.delete(key); }

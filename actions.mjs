@@ -8,14 +8,16 @@
 //     "label": "记到我的看板",                    // 按钮上的字
 //     "hint": "什么时候该提议这个动作（给 AI 看的一句话）",
 //     "args": { "title": "一句话标题", "note": "要记什么" },   // AI 要填的参数：名字 → 说明（给 AI 看的）
-//     "run": { "type": "command", "argv": ["/绝对路径/脚本", "参数"] }   // 或 file、webhook，见下
+//     "for": "plan",                          // 可选：这个动作只给「拆成几步」（plan）用；不写就是给「接下来」用
+//     "run": { "type": "command", "argv": ["/绝对路径/脚本", "参数"], "env": { "变量": "值" } }   // 或 file、webhook，见下；env 只有 command 有，给命令加几个环境变量（项目、标签这类设置）
 // } ] }
 //
 // run 有三种：
 //   command：运行 argv（不经过 shell；靠服务的 PATH 找命令，找不到就写绝对路径），一份 JSON 从标准输入给它。超过 30 秒整组进程一起停，页面说「可能已经做了一部分」。标准输出写 {"url":"…","note":"…"} 或一句话，页面会显示。退出码不是 0 算失败。
 //   file：往 path 这个文件末尾加一行 JSON。
 //   webhook：把同一份 JSON POST 到 url。
-// 给动作的 JSON：{ action, args, context: { topic: {slug, title}, question, answer, page } }。
+// 给动作的 JSON：{ action, args, context: { topic: {slug, title}, question, answer, page } }；plan 动作还有 plan: { goal, parent, steps: [{ index, title, done, create, ticket }] }。
+// plan 动作的命令在标准输出写 {"note","parent":"父工单编号","steps":[{"index":0,"note":"第 1 步的工单编号","url":"…"}]}；中途失败（退出码不是 0）也可以把已经做成的写在标准输出，页面会记下，重试时不再重做。写 "dry":true 表示只是试运行，什么都不记。
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -41,25 +43,42 @@ export function loadActions(root) {
     if (!ok) continue;
     const args = {};
     for (const [k, v] of Object.entries(a.args && typeof a.args === 'object' ? a.args : {})) if (/^[a-z][A-Za-z0-9_]{0,29}$/.test(k) && !RESERVED.has(k)) args[k] = String(v ?? '').slice(0, 200);
-    out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', args, run: r });
+    // env：只收字符串，名字是大写字母、数字、下划线
+    const env = {};
+    if (r.type === 'command') for (const [k, v] of Object.entries(r.env && typeof r.env === 'object' ? r.env : {})) if (/^[A-Z_][A-Z0-9_]{0,59}$/.test(k) && typeof v === 'string') env[k] = v.slice(0, 500);
+    out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', for: a.for === 'plan' ? 'plan' : 'item', args, run: r.type === 'command' ? { ...r, env } : r });
   }
   return out;
 }
 
 // 给页面和 AI 看的：不带 run（怎么运行是学习者自己的事，不交给页面，更不交给 AI）
-export const publicActions = (actions) => actions.map(({ id, label, hint, args }) => ({ id, label, hint, args }));
+export const publicActions = (actions) => actions.map(({ id, label, hint, args, for: kind }) => ({ id, label, hint, for: kind, args }));
 
 // 写进回答格式后面，告诉 AI 有哪些动作可以提议
 export function actionsNote(actions) {
   if (!actions.length) return '';
-  return '\n\n## 可用的动作（本机登记的）\n\n「接下来」里的 action 只能用下面这些 id，参数只填它列出的名字。没有合适的就不提议动作。\n\n' + actions.map((a) =>
-    `- \`${a.id}\`（按钮：${a.label}）${a.hint ? '：' + a.hint : ''}` + (Object.keys(a.args).length ? '\n  参数：' + Object.entries(a.args).map(([k, v]) => `${k}（${v}）`).join('、') : '')).join('\n');
+  const line = (a) => `- \`${a.id}\`（按钮：${a.label}）${a.hint ? '：' + a.hint : ''}` + (Object.keys(a.args).length ? '\n  参数：' + Object.entries(a.args).map(([k, v]) => `${k}（${v}）`).join('、') : '');
+  const items = actions.filter((a) => a.for !== 'plan');
+  const plans = actions.filter((a) => a.for === 'plan');
+  return '\n\n## 可用的动作（本机登记的）\n' +
+    (items.length ? '\n「接下来」里的 action 只能用下面这些 id，参数只填它列出的名字。没有合适的就不提议动作。\n\n' + items.map(line).join('\n') + '\n' : '') +
+    (plans.length ? '\n「拆成几步」（plan）的 action 只能用下面这些 id，只给 plan 用，不放进「接下来」：\n\n' + plans.map(line).join('\n') + '\n' : '');
 }
 
 // 只留动作声明过的参数，值一律是字符串、有长度上限
 export function cleanArgs(action, args) {
   const out = {};
   for (const k of Object.keys(action.args)) out[k] = String(args && typeof args === 'object' && Object.hasOwn(args, k) && args[k] != null ? args[k] : '').slice(0, MAX_ARG);
+  return out;
+}
+
+const clip = (v, n) => String(v ?? '').slice(0, n);
+// 命令回的 plan 结果：只留 parent、steps（下标、一句话、链接）、dry
+function planResult(j) {
+  const out = {};
+  if (typeof j.parent === 'string' && j.parent.trim()) out.parent = clip(j.parent.trim(), 60);
+  if (Array.isArray(j.steps)) out.steps = j.steps.filter((s) => Number.isInteger(s?.index) && s.index >= 0 && s.index < 50).slice(0, 50).map((s) => ({ index: s.index, note: clip(s.note, 200), ...(/^https?:\/\//.test(s.url ?? '') ? { url: clip(s.url, 500) } : {}) }));
+  if (j.dry === true) out.dry = true;
   return out;
 }
 
@@ -83,7 +102,7 @@ export async function runAction(action, payload, { cwd, timeoutMs = 30000 } = {}
       let done = false;
       const finish = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
       // 自成一组进程：超时时整组杀掉，命令自己再起的子进程（比如 node 起的 multica）也一起停
-      const child = spawn(r.argv[0], r.argv.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: true, env: { ...process.env, VL_ACTION: action.id } });
+      const child = spawn(r.argv[0], r.argv.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'], detached: true, env: { ...process.env, ...(r.env ?? {}), VL_ACTION: action.id } });
       const timer = setTimeout(() => {
         try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
         finish({ ok: false, error: 'timed out after ' + Math.round(timeoutMs / 1000) + ' s; it may still have happened' });
@@ -94,11 +113,13 @@ export async function runAction(action, payload, { cwd, timeoutMs = 30000 } = {}
       child.stdin.on('error', () => {});
       child.stdin.end(body);
       child.on('close', (code) => {
-        if (code !== 0) return finish({ ok: false, error: (err.trim() || out.trim() || 'exit ' + code).slice(-300) });
         let j = null;
         try { j = JSON.parse(out); } catch { /* 不是 JSON，当一句话 */ }
+        // plan 动作：父工单编号、每一步的工单；失败时也收下已经做成的
+        const extra = j && typeof j === 'object' ? planResult(j) : {};
+        if (code !== 0) return finish({ ok: false, error: (err.trim() || (j ? '' : out.trim()) || 'exit ' + code).slice(-300), ...extra });
         const url = j && /^https?:\/\//.test(j.url ?? '') ? j.url : '';
-        finish({ ok: true, note: String(j && typeof j === 'object' ? j.note ?? '' : out.trim()).slice(0, 200), ...(url ? { url } : {}) });
+        finish({ ok: true, note: String(j && typeof j === 'object' ? j.note ?? '' : out.trim()).slice(0, 200), ...(url ? { url } : {}), ...extra });
       });
     });
   } catch (e) {

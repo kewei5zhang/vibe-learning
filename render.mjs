@@ -122,11 +122,12 @@ export function checkTopic(dir) {
 }
 
 function checkBlock(b, at, warnings) {
-  if (!b || !['text', 'view', 'saved', 'img', 'fold', 'next'].includes(b.t)) { warnings.push(`${at}：t 只能是 text / view / saved / img / fold / next`); return; }
+  if (!b || !['text', 'view', 'saved', 'img', 'fold', 'next', 'plan'].includes(b.t)) { warnings.push(`${at}：t 只能是 text / view / saved / img / fold / next / plan`); return; }
   if (b.t === 'text' && !str(b.md)) warnings.push(`${at}：text 缺 md`);
   if (b.t === 'img' && !(Array.isArray(b.items) && b.items.length && b.items.every((it) => str(it?.src)))) warnings.push(`${at}：img 要有 items，每一项要有 src`);
   if (b.t === 'fold' && (!str(b.title) || !str(b.md))) warnings.push(`${at}：fold 要有 title 和 md`);
   if (b.t === 'next' && !(Array.isArray(b.items) && b.items.length && b.items.every((it) => str(it?.label) && (it.kind === 'ask' ? str(it.q) : it.kind === 'action' && str(it.action))))) warnings.push(`${at}：next 要有 items，ask 项要有 label 和 q，action 项要有 label 和 action`);
+  if (b.t === 'plan' && !(str(b.action) && str(b.goal) && Array.isArray(b.steps) && b.steps.length >= 2 && b.steps.every((st) => str(st?.title)))) warnings.push(`${at}：plan 要有 action、goal，和至少两步（每步要有 title）`);
   if (b.t !== 'view') return;
   if (!KINDS.includes(b.kind)) { warnings.push(`${at}：kind「${b.kind}」不认识，只能是 ${KINDS.join(' / ')}`); return; }
   const list = (v) => (Array.isArray(v) ? v : []);
