@@ -587,7 +587,7 @@ const runner = `<script>
     () => {
       if (!document.getElementById('mapview').hidden) out.push({ where: '地图的工单', kind: '点了小卡上的引用，地图没关', detail: '' });
       const f = document.querySelector('#main .flash');
-      if (!f || !(f.matches('.tk') || f.querySelector('.tk'))) out.push({ where: '地图的工单', kind: '点了小卡上的引用，没跳到那段原文', detail: '' });
+      if (!f || !f.matches('.tk')) out.push({ where: '地图的工单', kind: '点了小卡上的引用，没跳到那段原文', detail: '' });
       // 这次跳转多记了一步，退回来，后面「返回」的检查才对得上
       const bk = document.getElementById('btn-back');
       if (bk && !bk.disabled) bk.click();

@@ -65,5 +65,7 @@ process.stdin.on('data', (d) => { raw += d; }).on('end', async () => {
     }
   }
   const url = env.VL_MULTICA_ISSUE_URL ? env.VL_MULTICA_ISSUE_URL.replace('{id}', encodeURIComponent(ident)) : '';
-  console.log(JSON.stringify({ note: ident + (missing.length ? `; labels not added: ${missing.join(', ')}` : ''), ...(url ? { url } : {}) }));
+  // note 只放工单编号：页面把它当编号显示（小卡、地图、提示）。加不上的标签写到标准错误
+  if (missing.length) console.error(`labels not added: ${missing.join(', ')}`);
+  console.log(JSON.stringify({ note: ident, ...(url ? { url } : {}) }));
 });

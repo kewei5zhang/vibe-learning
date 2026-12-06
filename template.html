@@ -220,6 +220,7 @@ tspan.tk { text-decoration: underline; text-decoration-color: var(--accent); cur
 .tk-l { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
 .tk-in { font: inherit; font-size: 14px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; }
 textarea.tk-in { resize: vertical; line-height: 1.5; }
+.tk-dup { font-size: 12.5px; color: var(--r-causes); }
 .tk-st { font-size: 12.5px; color: var(--ink-3); min-height: 1.4em; }
 .tk-bt { display: flex; justify-content: flex-end; gap: 8px; }
 mark.hl { background: var(--marker); color: var(--marker-ink); border-radius: 2px; cursor: pointer; }
@@ -1843,11 +1844,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const all = [];
     for (const qa of S.qas) arr(qa.tickets).forEach((m, i) => all.push({ qa, m, i }));
     all.sort((x, y) => String(x.m.at).localeCompare(String(y.m.at)));
-    const can = ACTIONS.some((a) => a.for === 'passage');
-    side.hidden = !all.length && !can;
+    side.hidden = !all.length; // 还没有工单就不占地方
     if (side.hidden) { side.innerHTML = ''; return; }
     side.innerHTML = '<h2 class="ms-h">' + i18n('工单') + ' · ' + all.length + '</h2><p class="ms-sub">' + i18n('学习变成行动的地方') + '</p>' +
-      (all.length ? all.map(({ qa, m, i }) => {
+      all.map(({ qa, m, i }) => {
         const url = /^https?:\/\//.test(m.url || '') ? m.url : '';
         const id = esc(m.note || '#');
         const act = ACTIONS.find((a) => a.id === m.action);
@@ -1855,7 +1855,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
           (m.title ? '<div class="tkc-t">' + esc(m.title) + '</div>' : '') +
           '<button type="button" class="tkc-q" data-go="' + esc(pageOf(qa)) + '" data-qa="' + esc(qa.id) + '" data-tk="' + i + '" title="' + esc(m.text) + '">' + i18n('「') + esc(short(plain(m.text), 90)) + i18n('」') + '</button>' +
           '<div class="tkc-m">' + esc(short(qa.q, 60)) + (act ? ' · ' + esc(act.label) : '') + ' · ' + esc(String(m.at || '').slice(0, 10)) + '</div></div>';
-      }).join('') : '<p class="hint">' + i18n('还没有建过工单。在回答里选一段字，点工具条上的按钮。') + '</p>');
+      }).join('');
   }
   const closeMap = () => { $('mapview').hidden = true; renderBack(); };
   // 标颜色：一排色块弹在小圆圈下面（下面放不下就放上面）
@@ -2085,13 +2085,14 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     $('modal-body').innerHTML = '<div class="tk-form"><blockquote class="tk-q">' + esc(text.slice(0, 400)) + (text.length > 400 ? '…' : '') + '</blockquote>' +
       '<label class="tk-l">' + i18n('标题') + '<input id="tk-title" class="tk-in" maxlength="200"></label>' +
       '<label class="tk-l">' + i18n('描述') + '<textarea id="tk-desc" class="tk-in" rows="11"></textarea></label>' +
-      '<div class="tk-st" id="tk-st"></div><div class="tk-bt"><button type="button" class="btn" id="tk-cancel">' + i18n('取消') + '</button><button type="button" class="btn primary" id="tk-go">' + esc(act.label) + '</button></div></div>';
+      '<div class="tk-dup" id="tk-dup" hidden></div><div class="tk-st" id="tk-st"></div><div class="tk-bt"><button type="button" class="btn" id="tk-cancel">' + i18n('取消') + '</button><button type="button" class="btn primary" id="tk-go">' + esc(act.label) + '</button></div></div>';
     // 先放上选中的字当底稿，学习者马上就能改；AI 起草好了再换成它的（只要学习者还没动手改）
     $('tk-title').value = firstSentence(text);
     $('tk-desc').value = '> ' + text.replace(/\n/g, '\n> ');
     // 这段字已经建过工单：提醒一下（不拦着，学习者可能就是要再建一张）
     const dup = arr(info.qa.tickets).find((m) => m.start < b && m.end > a);
-    $('tk-st').textContent = dup ? i18n('这段已经建过工单：{note}。') .replace('{note}', dup.note || dup.title || '') + ' ' + i18n('正在让 AI 起草…') : i18n('正在让 AI 起草…');
+    $('tk-st').textContent = i18n('正在让 AI 起草…');
+    if (dup) { $('tk-dup').hidden = false; $('tk-dup').textContent = i18n('这段已经建过工单：{note}。').replace('{note}', dup.note || dup.title || ''); }
     for (const el of [$('tk-title'), $('tk-desc')]) el.addEventListener('input', () => { if (TK) TK.dirty = true; });
     $('modal').hidden = false;
     $('tk-title').focus();
