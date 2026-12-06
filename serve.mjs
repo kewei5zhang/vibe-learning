@@ -473,7 +473,7 @@ const ACT_BUSY = new Set();
 // 给动作看的背景：哪个项目、问了什么、答了什么、在哪一页
 function contextOf(dir, slug, qa) {
   const topic = readJson(path.join(dir, 'topic.json')) ?? {};
-  const answer = qa.blocks.filter((b) => b?.t === 'text' && typeof b.md === 'string').map((b) => b.md).join('\n\n').slice(0, 4000);
+  const answer = (Array.isArray(qa.blocks) ? qa.blocks : []).filter((b) => b?.t === 'text' && typeof b.md === 'string').map((b) => b.md).join('\n\n').slice(0, 4000);
   return { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` };
 }
 // 学习者在回答里选了一段字、点了工具条上的 passage 动作：把这段字连同问题、回答、页面交给动作。动作只能是登记成 for: passage 的

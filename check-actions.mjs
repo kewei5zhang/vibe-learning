@@ -38,6 +38,9 @@ eq('没有动作就不写', actionsNote([]), '');
   const pa = { id: 'pa', label: '选一段', for: 'passage', hint: '不该出现', args: {}, run: { type: 'file', path: out } };
   write([{ id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out } }, { id: 'x', label: 'x', for: 'bogus', run: { type: 'file', path: out } }]);
   eq('for: passage 留着，别的值当成「接下来」', loadActions(root).map((a) => [a.id, a.for]), [['pa', 'passage'], ['x', 'item']]);
+  write([{ id: 'to', label: 'x', run: { type: 'file', path: out, timeoutSec: -1 } }, { id: 'tc', label: 'x', run: { type: 'command', argv: ['x'], timeoutSec: 'abc' } }, { id: 'tg', label: 'x', run: { type: 'command', argv: ['x'], timeoutSec: 20 } }]);
+  eq('timeoutSec 不合格的丢掉，合格的留着', loadActions(root).map((a) => a.run.timeoutSec ?? null), [null, null, 20]);
+  write([{ id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out } }]);
   eq('passage 动作是学习者自己点的，不告诉 AI', [actionsNote([pa]), actionsNote([...acts, pa]).includes('选一段')], ['', false]);
   write([
     { id: 'rec', label: '记一下', hint: '有要做的事时', args: { title: '标题', note: '内容', 'Bad Name': 'x', constructor: 'y' }, run: { type: 'command', argv: [process.execPath, script] } },
@@ -132,6 +135,7 @@ esac
     const pr = await go({ passage: { text: 'Pin the version first. Then upgrade.' }, context: { topic: { title: 'T' }, question: 'how do I upgrade?', answer: 'the long answer', page: 'http://x/p/' } }, { VL_MULTICA_PROJECT: 'Multica', VL_MULTICA_ISSUE_URL: 'https://m/{id}' });
     const pc = fs.readFileSync(log, 'utf8');
     eq('选中的字建成一个工单：标题是第一句，放进项目，不指派', [JSON.parse(pr.out), /issue create --title Pin the version first\. /.test(pc), /--project 11111111/.test(pc), /--assignee/.test(pc)], [{ note: 'Created INFR-1', url: 'https://m/INFR-1' }, true, true, false]);
+    eq('标题：中文句号后面没空格也能断句', /issue create --title 先固定版本。 --description/.test((fs.writeFileSync(log, ''), '') + (await go({ passage: { text: '先固定版本。然后升级。' }, context: {} }).then(() => fs.readFileSync(log, 'utf8')))), true);
     eq('没有选中的字就不建', [(await go({ passage: { text: ' ' }, context: {} })).code, (fs.readFileSync(log, 'utf8').match(/issue create/g) || []).length], [1, 1]);
     fs.writeFileSync(log, '');
     eq('试运行不建', [JSON.parse((await go({ passage: { text: 'x' }, context: {} }, { VL_DRY_RUN: '1' })).out).dry, fs.readFileSync(log, 'utf8')], [true, '']);
@@ -270,6 +274,8 @@ for(const x of p.steps.filter(x=>x.create&&!x.ticket)){if(!p.parent&&done.length
     eq('passage：选中的字、问题、回答、页面；问题回答取自存下的问答，不取页面传的', [pl.passage, pl.args, pl.context.question, pl.context.answer, pl.context.page], [{ text: '选中的这段' }, {}, '存下来的问题', '存下来的回答', `${base}/${slug}/`]);
     const [p1, p2] = await Promise.all([ps({ action: 'pslow' }), new Promise((res) => setTimeout(res, 200)).then(() => ps({ action: 'pslow' }))]);
     eq('passage：同一段字同时点两下只做一遍', [p1.status, p2.status], [200, 409]);
+    fs.writeFileSync(qf, JSON.stringify({ id: 'q1', q: '没有 blocks' }));
+    eq('passage：存下的问答缺 blocks 也不报 500', (await ps({})).status, 200);
     eq('passage：不同的字不互相挡', (await Promise.all([ps({ action: 'pslow', passage: 'a' }), ps({ action: 'pslow', passage: 'b' })])).map((x) => x.status), [200, 200]);
   } finally { srv.kill(); }
 }

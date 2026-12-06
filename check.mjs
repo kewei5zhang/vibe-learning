@@ -521,12 +521,13 @@ const runner = `<script>
       if (!btn) { out.push({ where: '选段动作', kind: '选中回答里的字后，工具条上没有登记的 passage 动作', detail: '' }); return; }
       if (btn.textContent !== '选段建工单') out.push({ where: '选段动作', kind: '按钮上不是登记的名字', detail: btn.textContent });
       if (bar.querySelector('[data-act="record"], [data-act="tickets"]')) out.push({ where: '选段动作', kind: '工具条上不该有「接下来」或 plan 的动作', detail: '' });
+      const want = getSelection().toString().trim();
       const f = window.fetch;
       window.fetch = async (u, init) => { window.__VL_PASSAGE = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, note: 'MUL-9' }) }; };
       btn.click();
       window.fetch = f;
       const r = window.__VL_PASSAGE;
-      if (!r || r.u !== 'api/act' || r.body.action !== 'sel' || r.body.qa !== 'zz-check' || !r.body.passage || r.body.passage !== r.body.passage.trim() || Object.keys(r.body).sort().join() !== 'action,passage,qa') out.push({ where: '选段动作', kind: '点了以后发给服务的内容不对（只该有 qa、action、passage）', detail: JSON.stringify(r) });
+      if (!r || r.u !== 'api/act' || r.body.action !== 'sel' || r.body.qa !== 'zz-check' || !r.body.passage || r.body.passage !== r.body.passage.trim() || Object.keys(r.body).sort().join() !== 'action,passage,qa' || r.body.passage !== want) out.push({ where: '选段动作', kind: '点了以后发给服务的内容不对（只该有 qa、action、passage）', detail: JSON.stringify(r) });
       selectText(question(), 6, 9);
     },
     () => {

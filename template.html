@@ -1886,12 +1886,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     } catch { toast(i18n('打不开这个文件。')); }
   }
   let toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, ms, url) {
     const el = $('toast');
     el.textContent = msg;
+    if (url && /^https?:\/\//.test(url)) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = ' ' + i18n('打开'); el.appendChild(a); }
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 3600);
+    toastTimer = setTimeout(() => { el.hidden = true; }, ms || 3600);
   }
 
   // ---------- 选中一段：加备注、标记 ----------
@@ -1967,7 +1968,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!root || root !== at(r.endContainer)) return null;
     const qa = qaById(root.closest('.qa').dataset.qa);
     if (!sel.toString().trim() || !qa) return null;
-    return { qa, in: root.classList.contains('q') ? 'q' : 'a', start: textOffset(root, r.startContainer, r.startOffset), end: textOffset(root, r.endContainer, r.endOffset), full: root.textContent, rect: r.getBoundingClientRect() };
+    return { qa, text: sel.toString().trim(), in: root.classList.contains('q') ? 'q' : 'a', start: textOffset(root, r.startContainer, r.startOffset), end: textOffset(root, r.endContainer, r.endOffset), full: root.textContent, rect: r.getBoundingClientRect() };
   }
   function showBar(info, rect) {
     SB = info;
@@ -2021,17 +2022,18 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   // 选中的一段字交给登记的 passage 动作：只说哪个问答、哪个动作、哪段字；问题、回答、页面由服务从存下的问答里取
   async function runPassage(info, id) {
-    const [a, b] = trimRange(info.full, info.start, info.end);
-    const text = info.full.slice(a, b);
+    // 发的是选中时看到的字（getSelection），不是按位置从整段文字里切的：那样段落、标题会连在一起，一步步的图里藏着的几页也会混进来
+    const text = String(info.text || '').slice(0, 2000);
     if (!text) return;
     const act = ACTIONS.find((x) => x.id === id && x.for === 'passage');
     toast(i18n('正在发出…'));
     try {
       const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: info.qa.id, action: id, passage: text }) });
       const j = await r.json().catch(() => ({}));
-      if (j && j.ok) toast((act ? act.label + '：' : '') + String(j.note || 'OK'));
-      else toast(i18n('没做成：') + ((j && j.error) || ''));
-    } catch { toast(i18n('没做成：服务没有回应')); }
+      // 成了带上命令给的链接；没做成的说法留久一点，别一低头就错过
+      if (j && j.ok) toast((act ? act.label + ': ' : '') + String(j.note || 'OK'), 12000, j.url);
+      else toast(i18n('没做成：') + ((j && j.error) || ''), 12000);
+    } catch { toast(i18n('没做成：服务没有回应'), 12000); }
   }
   function barAction(act, id) {
     const info = SB;
