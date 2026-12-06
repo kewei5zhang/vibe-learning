@@ -12,6 +12,7 @@
 //     "run": { "type": "command", "argv": ["/绝对路径/脚本", "参数"], "env": { "变量": "值" }, "timeoutSec": 120 }   // 或 file、webhook，见下；env、timeoutSec 只有 command 有：给命令加几个环境变量（项目、标签这类设置），和最多跑多久（默认 30 秒；plan 动作默认按步数算）
 // } ] }
 //
+// 可选 "sync": { "type": "command", "argv": [...], "env": {...}, "timeoutSec": 60 }：把这个动作建出去的工单的状态查回来。命令从标准输入拿到 { action, tickets: [{ id: 工单编号, url }] }，在标准输出写 { "statuses": { "工单编号": "状态" } }。页面在工单小卡和地图上显示状态；打开学习页、打开地图（隔一分钟以上）会自动查一次，也可以点「刷新工单状态」。
 // run 有三种：
 //   command：运行 argv（不经过 shell；靠服务的 PATH 找命令，找不到就写绝对路径），一份 JSON 从标准输入给它。超过 30 秒整组进程一起停，页面说「可能已经做了一部分」。标准输出写 {"url":"…","note":"…"} 或一句话，页面会显示。退出码不是 0 算失败。
 //   file：往 path 这个文件末尾加一行 JSON。
@@ -54,13 +55,18 @@ export function loadActions(root) {
     // env：只收字符串，名字是大写字母、数字、下划线
     const env = {};
     if (r.type === 'command') for (const [k, v] of Object.entries(r.env && typeof r.env === 'object' ? r.env : {})) if (/^[A-Z_][A-Z0-9_]{0,59}$/.test(k) && typeof v === 'string') env[k] = v.slice(0, 500);
-    out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', for: a.for === 'plan' ? 'plan' : a.for === 'passage' ? 'passage' : 'item', args, run: r.type === 'command' ? { ...r, env, ...(Number.isInteger(timeoutSec) && timeoutSec >= 1 && timeoutSec <= 600 ? { timeoutSec } : {}) } : r });
+    // sync：把建出去的工单的状态查回来的命令（可选，只有 command）。和 run 一样的写法
+    const sy = a.sync && typeof a.sync === 'object' && a.sync.type === 'command' && Array.isArray(a.sync.argv) && a.sync.argv.length && a.sync.argv.every(str) ? a.sync : null;
+    const syEnv = {};
+    if (sy) for (const [k, v] of Object.entries(sy.env && typeof sy.env === 'object' ? sy.env : {})) if (/^[A-Z_][A-Z0-9_]{0,59}$/.test(k) && typeof v === 'string') syEnv[k] = v.slice(0, 500);
+    out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', for: a.for === 'plan' ? 'plan' : a.for === 'passage' ? 'passage' : 'item', args, run: r.type === 'command' ? { ...r, env, ...(Number.isInteger(timeoutSec) && timeoutSec >= 1 && timeoutSec <= 600 ? { timeoutSec } : {}) } : r,
+      ...(sy ? { sync: { type: 'command', argv: sy.argv, env: syEnv, ...(Number.isInteger(sy.timeoutSec) && sy.timeoutSec >= 1 && sy.timeoutSec <= 600 ? { timeoutSec: sy.timeoutSec } : {}) } } : {}) });
   }
   return out;
 }
 
 // 给页面和 AI 看的：不带 run（怎么运行是学习者自己的事，不交给页面，更不交给 AI）
-export const publicActions = (actions) => actions.map(({ id, label, hint, args, for: kind }) => ({ id, label, hint, for: kind, args }));
+export const publicActions = (actions) => actions.map(({ id, label, hint, args, for: kind, sync }) => ({ id, label, hint, for: kind, args, ...(sync ? { sync: true } : {}) }));
 
 // 写进回答格式后面，告诉 AI 有哪些动作可以提议
 export function actionsNote(actions) {
@@ -83,6 +89,17 @@ export function cleanArgs(action, args) {
 }
 
 const clip = (v, n) => String(v ?? '').slice(0, n);
+// 命令回的状态：{ statuses: { "工单编号": "状态" 或 { status } } } -> [{ id, status }]，编号和状态都限长，最多 500 条
+function statusList(j) {
+  const o = j && typeof j.statuses === 'object' && j.statuses ? j.statuses : null;
+  if (!o) return null;
+  const out = [];
+  for (const [id, v] of Object.entries(o).slice(0, 500)) {
+    const s = typeof v === 'string' ? v : v && typeof v === 'object' && typeof v.status === 'string' ? v.status : '';
+    if (id && s.trim()) out.push({ id: id.slice(0, 60), status: s.trim().slice(0, 40) });
+  }
+  return out;
+}
 // 命令回的 plan 结果：只留 parent、steps（下标、一句话、链接）、dry
 function planResult(j) {
   const out = {};
@@ -130,7 +147,8 @@ export async function runAction(action, payload, { cwd, timeoutMs = 30000 } = {}
         const extra = j && typeof j === 'object' ? planResult(j) : {};
         if (code !== 0) return finish({ ok: false, error: (err.trim() || (j ? '' : out.trim()) || 'exit ' + code).slice(-300), ...extra });
         const url = j && /^https?:\/\//.test(j.url ?? '') ? j.url : '';
-        finish({ ok: true, note: String(j && typeof j === 'object' ? j.note ?? '' : out.trim()).slice(0, 200), ...(url ? { url } : {}), ...extra });
+        const st = statusList(j);
+        finish({ ok: true, note: String(j && typeof j === 'object' ? j.note ?? '' : out.trim()).slice(0, 200), ...(url ? { url } : {}), ...extra, ...(st ? { statuses: st } : {}) });
       });
     });
   } catch (e) {

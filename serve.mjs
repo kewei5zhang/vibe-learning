@@ -213,6 +213,8 @@ async function handle(req, res) {
       return act(req, res, dir, slug);
     case 'POST draft':
       return draft(req, res, dir, slug);
+    case 'POST sync':
+      return syncStatus(req, res, dir, slug);
     case 'GET files':
       return json(res, 200, { files: listFiles(dir) });
     case 'GET file': {
@@ -514,6 +516,57 @@ async function actPassage(res, dir, slug, body, qa) {
     }
     return json(res, 200, r);
   } finally { ACT_BUSY.delete(key); }
+}
+
+// 把建出去的工单的状态查回来：每个登记了 sync 的动作，把它建的工单编号交给 sync 命令，回来的状态写进问答里（passage 的 tickets[i].status、
+// plan 每一步的 ticket.status 和 plan.parentStatus）。工单系统里的变化（做完了、取消了）就这样回到学习页上
+const SYNC_BUSY = new Set();
+async function syncStatus(req, res, dir, slug) {
+  const body = await readBody(req, res);
+  if (body === undefined) return;
+  const actions = loadActions(ROOT).filter((a) => a.sync);
+  if (!actions.length) return json(res, 200, { ok: true, statuses: [], errors: [] });
+  if (SYNC_BUSY.has(slug)) return json(res, 409, { error: 'busy' });
+  SYNC_BUSY.add(slug);
+  try {
+    const qdir = path.join(dir, 'data', 'qa');
+    const files = fs.existsSync(qdir) ? fs.readdirSync(qdir).filter((f) => f.endsWith('.json')).map((f) => path.join(qdir, f)) : [];
+    // 每个动作要查哪些编号（编号 -> 链接）
+    const want = new Map();
+    const add = (aid, id, url) => { if (typeof aid === 'string' && typeof id === 'string' && id.trim() && actions.some((a) => a.id === aid)) { const m = want.get(aid) ?? new Map(); m.set(id.trim(), typeof url === 'string' ? url : ''); want.set(aid, m); } };
+    for (const f of files) {
+      const qa = readJson(f);
+      for (const t of Array.isArray(qa?.tickets) ? qa.tickets : []) add(t?.action, t?.note, t?.url);
+      for (const b of Array.isArray(qa?.blocks) ? qa.blocks : []) if (b?.t === 'plan') {
+        add(b.action, b.parent, '');
+        for (const s of Array.isArray(b.steps) ? b.steps : []) add(b.action, s?.ticket?.note, s?.ticket?.url);
+      }
+    }
+    const got = []; // { action, id, status }
+    const errors = [];
+    for (const [aid, ids] of want) {
+      const action = actions.find((a) => a.id === aid);
+      const r = await runAction({ id: aid, args: {}, run: action.sync }, { action: aid, tickets: [...ids].map(([id, url]) => ({ id, url })) }, { cwd: ROOT, timeoutMs: Math.min(600000, action.sync.timeoutSec ? action.sync.timeoutSec * 1000 : 60000) });
+      if (!r.ok) { errors.push({ action: aid, error: r.error }); console.log(`${new Date().toISOString()} sync ${aid} ${slug} failed: ${r.error}`); continue; }
+      for (const s of r.statuses ?? []) if (ids.has(s.id)) got.push({ action: aid, id: s.id, status: s.status });
+    }
+    // 写回：只改状态变了的；重新读一遍再写，别盖掉页面这期间存的别的东西
+    const at = new Date().toISOString();
+    const has = (aid, id) => got.find((g) => g.action === aid && g.id === id);
+    for (const f of files) {
+      const cur = readJson(f);
+      if (!cur) continue;
+      let changed = false;
+      const set = (o, key, g) => { if (g && o[key] !== g.status) { o[key] = g.status; o[key + 'At'] = at; changed = true; } };
+      for (const t of Array.isArray(cur.tickets) ? cur.tickets : []) set(t, 'status', has(t.action, t.note));
+      for (const b of Array.isArray(cur.blocks) ? cur.blocks : []) if (b?.t === 'plan') {
+        set(b, 'parentStatus', typeof b.parent === 'string' ? has(b.action, b.parent) : null);
+        for (const s of Array.isArray(b.steps) ? b.steps : []) if (s?.ticket) set(s.ticket, 'status', has(b.action, s.ticket.note));
+      }
+      if (changed) writeJson(f, cur);
+    }
+    return json(res, 200, { ok: true, statuses: got, errors });
+  } finally { SYNC_BUSY.delete(slug); }
 }
 
 // 让 AI 起草工单：选中的字加问题、回答，写成标题和描述，学习者在页面上再改。快一点的模型、不给工具；起草不出来页面就用选中的字当底稿

@@ -25,7 +25,7 @@ if (lint.errors.length) {
 // 页面从本机服务的 /_vendor/ 取开源库；这里用 file:// 打开，换成 vendor/ 的文件地址
 // 语言用环境变量 VIBE_LEARNING_LANG 指定（默认中文）：两种语言各跑一遍
 // 登记了一个动作，好检查「接下来」里的动作按钮
-const ACTIONS = [{ id: 'record', label: '记下来', hint: '', for: 'item', args: { title: '', note: '' } }, { id: 'tickets', label: '建成工单', hint: '', for: 'plan', args: {} }, { id: 'sel', label: '选段建工单', hint: '', for: 'passage', args: {} }];
+const ACTIONS = [{ id: 'record', label: '记下来', hint: '', for: 'item', args: { title: '', note: '' } }, { id: 'tickets', label: '建成工单', hint: '', for: 'plan', args: {} }, { id: 'sel', label: '选段建工单', hint: '', for: 'passage', sync: true, args: {} }];
 const pageHtml = renderTopic(dir, loadLocale(normalizeLang(process.env.VIBE_LEARNING_LANG) || DEFAULT_LANG), ACTIONS).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
 const chrome = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -637,13 +637,13 @@ const runner = `<script>
       // 关闭：卡片和线都收起来，底下出「看已关闭的」；点开能看到、能重新打开
       btn('close').click();
       if (card() || pa()) out.push({ where: '评论', kind: '关闭后，评论的卡片或画线还在', detail: '' });
-      const tg = document.querySelector('#rail .cl-toggle');
+      const tg = document.querySelector('#rail .cl-toggle [data-cshow]');
       if (!tg || !/1/.test(tg.textContent)) { out.push({ where: '评论', kind: '关闭后，页面底下没有「看已关闭的（1）」', detail: tg ? tg.textContent : '' }); return; }
       tg.click();
       if (!card() || !card().classList.contains('closed') || !btn('reopen')) { out.push({ where: '评论', kind: '点「看已关闭的」后，关掉的评论没出来', detail: '' }); return; }
       btn('reopen').click();
       if (!card() || card().classList.contains('closed')) out.push({ where: '评论', kind: '重新打开后，评论还是关闭的样子', detail: '' });
-      document.querySelector('#rail .cl-toggle') && document.querySelector('#rail .cl-toggle').click();
+      document.querySelector('#rail .cl-toggle [data-cshow]') && document.querySelector('#rail .cl-toggle [data-cshow]').click();
       // 删除：要点两下，第一下只是按钮变字
       btn('del').click();
       if (!card()) out.push({ where: '评论', kind: '删除点一下就删了，应该要点两下', detail: '' });
@@ -687,18 +687,32 @@ const runner = `<script>
       if (bk && !bk.disabled) bk.click();
     },
     () => {
+      // 状态查回来：点「刷新工单状态」，页面去问服务，回来的状态显示在工单小卡上
+      const bt = document.querySelector('#rail .cl-toggle [data-sync]');
+      if (!bt) { out.push({ where: '工单状态', kind: '工单小卡下面没有「刷新工单状态」', detail: '' }); return; }
+      window.__VL_FETCH2 = window.fetch;
+      window.fetch = async (u, init) => { if (u === 'api/sync') { window.__VL_SYNC = { u, body: init && init.body }; return { ok: true, json: async () => ({ ok: true, statuses: [{ action: 'sel', id: 'MUL-9', status: 'Done' }], errors: [] }) }; } return window.__VL_FETCH2(u, init); };
+      bt.click();
+    },
+    () => {
+      window.fetch = window.__VL_FETCH2 || window.fetch;
+      const c = document.querySelector('#rail .tcard[data-tqa="zz-check"] .tc-s');
+      if (!window.__VL_SYNC || window.__VL_SYNC.u !== 'api/sync') out.push({ where: '工单状态', kind: '点了以后没去问服务', detail: '' });
+      if (!c || c.textContent !== 'Done') out.push({ where: '工单状态', kind: '回来的状态没显示在工单小卡上', detail: c ? c.textContent : '没有' });
+    },
+    () => {
       // 工单小卡：关闭（收起，底下能找回）、重新打开、删除（点两下；只去掉这一页上的记录）
       const tcard = () => document.querySelector('#rail .tcard[data-tqa="zz-check"]');
       const tb = (a) => tcard() && tcard().querySelector('[data-cact="' + a + '"]');
       if (!tcard() || !tb('close') || !tb('del')) { out.push({ where: '工单小卡', kind: '工单小卡上没有「关闭」「删除」', detail: '' }); return; }
       tb('close').click();
       if (tcard() || document.querySelector('#main .tk')) out.push({ where: '工单小卡', kind: '关闭后，工单小卡或原文里的线还在', detail: '' });
-      const tg = document.querySelector('#rail .cl-toggle');
+      const tg = document.querySelector('#rail .cl-toggle [data-cshow]');
       if (!tg) { out.push({ where: '工单小卡', kind: '关闭后没有「看已关闭的」', detail: '' }); return; }
       tg.click();
       if (!tcard() || !tcard().classList.contains('closed') || !tb('reopen')) { out.push({ where: '工单小卡', kind: '点「看已关闭的」后，关掉的工单小卡没出来', detail: '' }); return; }
       tb('reopen').click();
-      if (!tcard() || tcard().classList.contains('closed') || document.querySelector('#rail .cl-toggle')) out.push({ where: '工单小卡', kind: '重新打开后，工单小卡还是关闭的样子（或「看已关闭的」还在）', detail: '' });
+      if (!tcard() || tcard().classList.contains('closed') || document.querySelector('#rail .cl-toggle [data-cshow]')) out.push({ where: '工单小卡', kind: '重新打开后，工单小卡还是关闭的样子（或「看已关闭的」还在）', detail: '' });
       tb('del').click();
       if (!tcard()) out.push({ where: '工单小卡', kind: '删除点一下就删了，应该要点两下', detail: '' });
       tb('del').click();

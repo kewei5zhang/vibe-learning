@@ -16,6 +16,13 @@
           "VL_MULTICA_LABELS": "",
           "VL_MULTICA_ISSUE_URL": "https://YOUR-MULTICA-HOST/YOUR-WORKSPACE/issues/{id}"
         }
+      },
+      "sync": {
+        "type": "command",
+        "argv": [
+          "node",
+          "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-sync.mjs"
+        ]
       }
     },
     {
@@ -34,7 +41,14 @@
           "VL_MULTICA_ISSUE_URL": "https://YOUR-MULTICA-HOST/YOUR-WORKSPACE/issues/{id}"
         }
       },
-      "hint": "A backlog ticket someone can pick up without reading the lesson: what to get done, why it matters, and a checkable \"Done when\" line. Keep it short."
+      "hint": "A backlog ticket someone can pick up without reading the lesson: what to get done, why it matters, and a checkable \"Done when\" line. Keep it short.",
+      "sync": {
+        "type": "command",
+        "argv": [
+          "node",
+          "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-sync.mjs"
+        ]
+      }
     }
   ]
 }

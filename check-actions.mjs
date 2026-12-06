@@ -115,7 +115,7 @@ case "$1 $2" in
   "label list") echo '[{"id":"l1","name":"infra"},{"id":"l2","name":"cleanup"}]';;
   "issue create") n=$(grep -c "issue create" "${log}"); if [ "$NOIDENT" = 1 ]; then echo "{\\"id\\":\\"uuid-$n\\"}"; else echo "{\\"id\\":\\"uuid-$n\\",\\"identifier\\":\\"INFR-$n\\"}"; fi; cat >/dev/null;;
   "issue label") if [ "$5" = "l2" ]; then echo nope >&2; exit 1; fi;;
-  "issue get") echo "{\\"id\\":\\"uuid-parent\\",\\"identifier\\":\\"$3\\"}";;
+  "issue get") if [ "$3" = "GONE-1" ]; then echo nope >&2; exit 1; fi; echo "{\\"id\\":\\"uuid-parent\\",\\"identifier\\":\\"$3\\",\\"status\\":\\"in_progress\\"}";;
 esac
 `, { mode: 0o755 });
   const ex = path.join(path.dirname(new URL(import.meta.url).pathname), 'examples', 'multica-plan.mjs');
@@ -142,6 +142,14 @@ esac
     eq('没有选中的字就不建', [(await go({ passage: { text: ' ' }, context: {} })).code, (fs.readFileSync(log, 'utf8').match(/issue create/g) || []).length], [1, 1]);
     fs.writeFileSync(log, '');
     eq('试运行不建', [JSON.parse((await go({ passage: { text: 'x' }, context: {} }, { VL_DRY_RUN: '1' })).out).dry, fs.readFileSync(log, 'utf8')], [true, '']);
+  }
+  // 例子脚本 multica-sync.mjs：每个编号查一次状态；查不到的不写
+  {
+    const exs = path.join(path.dirname(new URL(import.meta.url).pathname), 'examples', 'multica-sync.mjs');
+    const sgo = (input) => new Promise((resolve) => { const c = spawn(process.execPath, [exs], { env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH } }); let o = ''; c.stdout.on('data', (d) => { o += d; }); c.stdin.end(JSON.stringify(input)); c.on('close', (code) => resolve({ code, out: o })); });
+    const a1 = await sgo({ action: 'x', tickets: [{ id: 'INFR-1' }, { id: 'GONE-1' }, { id: 'INFR-2' }] });
+    eq('sync 例子：查得到的写状态，查不到的不写', [a1.code, JSON.parse(a1.out)], [0, { statuses: { 'INFR-1': 'in_progress', 'INFR-2': 'in_progress' } }]);
+    eq('sync 例子：一个都查不到就报错退出', (await sgo({ tickets: [{ id: 'GONE-1' }] })).code, 1);
   }
   const r = await run({ goal: 'G', parent: '', steps: [step(0), step(1, false), step(2)] }, { VL_MULTICA_PROJECT: 'Multica', VL_MULTICA_LABELS: 'infra,cleanup,ghost' });
   eq('每建好一个写一行：父工单、第 1 步、第 3 步，再加最后的总结', r.lines.map((l) => [l.parent, l.steps.map((x) => x.index)]), [['INFR-1', []], ['INFR-1', [0]], ['INFR-1', [0, 2]], ['INFR-1', [0, 2]]]);
@@ -314,6 +322,25 @@ for(const x of p.steps.filter(x=>x.create&&!x.ticket)){if(!p.parent&&done.length
     write([{ id: 'file', label: '写文件', args: { title: '' }, run: { type: 'file', path: out } }, { id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out } }, { id: 'pslow', label: '慢', for: 'passage', run: { type: 'command', argv: [process.execPath, '-e', 'setTimeout(()=>{},700)'] } }]);
     eq('passage：存下的问答缺 blocks 也不报 500', (await ps({})).status, 200);
     eq('passage：不同的字不互相挡', (await Promise.all([ps({ action: 'pslow', passage: 'a' }), ps({ action: 'pslow', passage: 'b' })])).map((x) => x.status), [200, 200]);
+    // 状态查回来：sync 命令拿到编号，回来的状态写进问答（工单、plan 的父工单和每一步）；没要的编号不收
+    const syncIn = path.join(root, 'sync-in.json');
+    const syncCmd = `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{require('fs').writeFileSync(${JSON.stringify(syncIn)},s);console.log(JSON.stringify({statuses:{'T-1':'Done','S-1':{status:'In Progress'},'P-1':'Todo','ZZ-9':'x'}}))})`;
+    write([{ id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out }, sync: { type: 'command', argv: [process.execPath, '-e', syncCmd] } }, { id: 'pl', label: '建', for: 'plan', run: { type: 'file', path: out }, sync: { type: 'command', argv: [process.execPath, '-e', syncCmd] } }]);
+    fs.writeFileSync(qf, JSON.stringify({ id: 'q1', q: 'q', tickets: [{ action: 'pa', note: 'T-1', url: 'http://x/T-1', start: 0, end: 1, text: 'a' }, { action: 'gone', note: 'G-1' }], blocks: [{ t: 'plan', action: 'pl', parent: 'P-1', steps: [{ index: 0, title: 's', ticket: { note: 'S-1', url: 'http://x/S-1' } }, { index: 1, title: 't', ticket: null }] }] }));
+    const sy = () => fetch(`${base}/${slug}/api/sync`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: '{}' });
+    const sr = await (await sy()).json();
+    eq('sync：回来的状态，没要的编号不收', sr.statuses.map((x) => x.action + ':' + x.id + ':' + x.status).sort(), ['pa:T-1:Done', 'pl:P-1:Todo', 'pl:S-1:In Progress']);
+    const sq = JSON.parse(fs.readFileSync(qf, 'utf8'));
+    eq('sync：写进问答里的工单、父工单、每一步', [sq.tickets[0].status, typeof sq.tickets[0].statusAt, sq.tickets[1].status, sq.blocks[0].parentStatus, sq.blocks[0].steps[0].ticket.status], ['Done', 'string', undefined, 'Todo', 'In Progress']);
+    const si = JSON.parse(fs.readFileSync(syncIn, 'utf8'));
+    eq('sync：sync 命令拿到的是编号和链接', [si.action, si.tickets], ['pl', [{ id: 'P-1', url: '' }, { id: 'S-1', url: 'http://x/S-1' }]]);
+    eq('sync：别的网站发来的不认', (await fetch(`${base}/${slug}/api/sync`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://evil.example' }, body: '{}' })).status, 403);
+    write([{ id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out }, sync: { type: 'command', argv: [process.execPath, '-e', 'console.error("down");process.exit(3)'] } }]);
+    const se = await (await sy()).json();
+    eq('sync：命令失败就报错，已有的状态不动', [se.ok, se.errors.length, se.errors[0]?.error, JSON.parse(fs.readFileSync(qf, 'utf8')).tickets[0].status], [true, 1, 'down', 'Done']);
+    write([{ id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out } }]);
+    eq('sync：没有登记 sync 的动作：什么也不做', await (await sy()).json(), { ok: true, statuses: [], errors: [] });
+    eq('sync：公开的动作里只有 sync 标记，没有命令', [publicActions(loadActions(root)).some((a) => 'sync' in a), JSON.stringify(publicActions(loadActions(root))).includes('argv')], [false, false]);
   } finally { srv.kill(); }
 }
 fs.rmSync(root, { recursive: true, force: true });

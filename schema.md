@@ -82,7 +82,10 @@
     { "start": 0, "end": 4, "text": "标记的原文" }
   ],
   "tickets": [                         // 可选：学习者从这个回答里选了一段字、交给 passage 动作建成工单的记录，服务加的
-    { "start": 12, "end": 40, "text": "选中的原文", "at": "建好的时间", "action": "动作 id", "title": "标题", "note": "工单编号", "url": "链接，可以没有" }  // 位置同 marks；页面在那一段画线，地图右边列成小卡
+    { "start": 12, "end": 40, "text": "选中的原文", "at": "建好的时间", "action": "动作 id", "title": "标题", "note": "工单编号", "url": "链接，可以没有", "closed": false, "status": "工单系统里的状态", "statusAt": "查到的时间" }  // 位置同 marks；页面在那一段画线，课页右边栏和地图右边列成小卡；closed 是学习者关闭了这张小卡（只影响页面）；status、statusAt 是动作登记了 sync 以后查回来的，plan 块上同样有 parentStatus 和每一步 ticket.status
+  ],
+  "comments": [                        // 可选：学习者在课页右边栏里写的评论，页面自己存
+    { "start": 12, "end": 40, "text": "选中的原文", "at": "写的时间", "body": "评论的话", "closed": false }  // 位置同 marks
   ]
 }
 ```
