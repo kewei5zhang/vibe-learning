@@ -973,7 +973,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const label = String(it.label).trim().slice(0, 60);
       if (it.kind === 'ask' && str(it.q)) items.push({ kind: 'ask', label, q: String(it.q).trim().slice(0, 300) });
       else if (it.kind === 'action') {
-        const act = ACTIONS.find((a) => a.id === it.action && a.for !== 'plan');
+        const act = ACTIONS.find((a) => a.id === it.action && a.for === 'item');
         if (!act) continue;
         const args = {};
         for (const k of Object.keys(act.args)) args[k] = it.args && typeof it.args === 'object' && Object.hasOwn(it.args, k) && it.args[k] != null ? String(it.args[k]).slice(0, 2000) : '';
@@ -1971,7 +1971,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   function showBar(info, rect) {
     SB = info;
-    bar.innerHTML = (info.in === 'q' ? '' : i18n('<button type="button" data-sb="note">问 Claude</button>')) + (info.mark != null ? i18n('<button type="button" data-sb="unmark">取消标记</button>') : i18n('<button type="button" data-sb="mark">标记</button>'));
+    bar.innerHTML = (info.in === 'q' ? '' : i18n('<button type="button" data-sb="note">问 Claude</button>')) + (info.mark != null ? i18n('<button type="button" data-sb="unmark">取消标记</button>') : i18n('<button type="button" data-sb="mark">标记</button>')) + (info.in === 'q' || info.mark != null ? '' : ACTIONS.filter((a) => a.for === 'passage').map((a) => '<button type="button" data-sb="act" data-act="' + esc(a.id) + '">' + esc(a.label) + '</button>').join(''));
     bar.hidden = false;
     const w = bar.offsetWidth;
     const h = bar.offsetHeight;
@@ -2019,12 +2019,27 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     renderStream();
     saveQA(qa);
   }
-  function barAction(act) {
+  // 选中的一段字交给登记的 passage 动作：只说哪个问答、哪个动作、哪段字；问题、回答、页面由服务从存下的问答里取
+  async function runPassage(info, id) {
+    const [a, b] = trimRange(info.full, info.start, info.end);
+    const text = info.full.slice(a, b);
+    if (!text) return;
+    const act = ACTIONS.find((x) => x.id === id && x.for === 'passage');
+    toast(i18n('正在发出…'));
+    try {
+      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: info.qa.id, action: id, passage: text }) });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.ok) toast((act ? act.label + '：' : '') + String(j.note || 'OK'));
+      else toast(i18n('没做成：') + ((j && j.error) || ''));
+    } catch { toast(i18n('没做成：服务没有回应')); }
+  }
+  function barAction(act, id) {
     const info = SB;
     hideBar();
     window.getSelection().removeAllRanges();
     if (!info) return;
-    if (act === 'note') startNote(info);
+    if (act === 'act') runPassage(info, id);
+    else if (act === 'note') startNote(info);
     else if (act === 'mark') addMark(info);
     else if (act === 'unmark') {
       const key = marksKey(info.in);
@@ -2035,7 +2050,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
   }
   bar.addEventListener('mousedown', (e) => e.preventDefault()); // 点工具条时别把选中的字弄丢
-  bar.addEventListener('click', (e) => { const b = e.target.closest('[data-sb]'); if (b) barAction(b.dataset.sb); });
+  bar.addEventListener('click', (e) => { const b = e.target.closest('[data-sb]'); if (b) barAction(b.dataset.sb, b.dataset.act); });
   document.addEventListener('mouseup', (e) => {
     if (bar.contains(e.target)) return;
     // 点的是一处标记：交给下面的 click 出「取消标记」，这里不检查选区，不然工具条一出来就被收回去

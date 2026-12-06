@@ -7,8 +7,30 @@
       "hint": "The answer teaches something that takes several separate steps to put into practice, not a concept to understand: propose 3 to 6 ordered steps",
       "run": {
         "type": "command",
-        "argv": ["node", "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-plan.mjs"],
-        "env": { "VL_MULTICA_PROJECT": "Multica", "VL_MULTICA_LABELS": "" }
+        "argv": [
+          "node",
+          "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-plan.mjs"
+        ],
+        "env": {
+          "VL_MULTICA_PROJECT": "Multica",
+          "VL_MULTICA_LABELS": ""
+        }
+      }
+    },
+    {
+      "id": "ticket-from-selection",
+      "label": "Make a ticket",
+      "for": "passage",
+      "run": {
+        "type": "command",
+        "argv": [
+          "node",
+          "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-passage.mjs"
+        ],
+        "env": {
+          "VL_MULTICA_PROJECT": "Multica",
+          "VL_MULTICA_LABELS": ""
+        }
       }
     }
   ]

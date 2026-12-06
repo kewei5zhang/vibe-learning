@@ -34,6 +34,16 @@ eq('参数名只认字母数字、不认继承来的名字', Object.keys(acts[0]
 eq('给页面的不带 run', publicActions(acts).some((a) => 'run' in a), false);
 eq('回答格式里列出动作', /`rec`（按钮：记一下）：有要做的事时\n {2}参数：title（标题）、note（内容）/.test(actionsNote(acts)), true);
 eq('没有动作就不写', actionsNote([]), '');
+{
+  const pa = { id: 'pa', label: '选一段', for: 'passage', hint: '不该出现', args: {}, run: { type: 'file', path: out } };
+  write([{ id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out } }, { id: 'x', label: 'x', for: 'bogus', run: { type: 'file', path: out } }]);
+  eq('for: passage 留着，别的值当成「接下来」', loadActions(root).map((a) => [a.id, a.for]), [['pa', 'passage'], ['x', 'item']]);
+  eq('passage 动作是学习者自己点的，不告诉 AI', [actionsNote([pa]), actionsNote([...acts, pa]).includes('选一段')], ['', false]);
+  write([
+    { id: 'rec', label: '记一下', hint: '有要做的事时', args: { title: '标题', note: '内容', 'Bad Name': 'x', constructor: 'y' }, run: { type: 'command', argv: [process.execPath, script] } },
+    { id: 'file', label: '写文件', args: { title: '' }, run: { type: 'file', path: out } },
+  ]);
+}
 eq('参数只留声明过的、都是字符串', cleanArgs(acts[0], { title: 'a', note: 5, evil: 'x' }), { title: 'a', note: '5' });
 
 // 运行
@@ -114,6 +124,18 @@ esac
     c.stdin.end(JSON.stringify({ context: { question: 'q', page: 'http://x/' }, plan }));
     c.on('close', (code) => resolve({ code, lines: o.trim().split('\n').map((l) => JSON.parse(l)) }));
   });
+  // 例子脚本 multica-passage.mjs：选中的一段字建成一个工单
+  {
+    const exp = path.join(path.dirname(new URL(import.meta.url).pathname), 'examples', 'multica-passage.mjs');
+    const go = (input, env = {}) => new Promise((resolve) => { const c = spawn(process.execPath, [exp], { env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, ...env } }); let o = ''; c.stdout.on('data', (d) => { o += d; }); c.stdin.end(JSON.stringify(input)); c.on('close', (code) => resolve({ code, out: o.trim() })); });
+    fs.writeFileSync(log, '');
+    const pr = await go({ passage: { text: 'Pin the version first. Then upgrade.' }, context: { topic: { title: 'T' }, question: 'how do I upgrade?', answer: 'the long answer', page: 'http://x/p/' } }, { VL_MULTICA_PROJECT: 'Multica', VL_MULTICA_ISSUE_URL: 'https://m/{id}' });
+    const pc = fs.readFileSync(log, 'utf8');
+    eq('选中的字建成一个工单：标题是第一句，放进项目，不指派', [JSON.parse(pr.out), /issue create --title Pin the version first\. /.test(pc), /--project 11111111/.test(pc), /--assignee/.test(pc)], [{ note: 'Created INFR-1', url: 'https://m/INFR-1' }, true, true, false]);
+    eq('没有选中的字就不建', [(await go({ passage: { text: ' ' }, context: {} })).code, (fs.readFileSync(log, 'utf8').match(/issue create/g) || []).length], [1, 1]);
+    fs.writeFileSync(log, '');
+    eq('试运行不建', [JSON.parse((await go({ passage: { text: 'x' }, context: {} }, { VL_DRY_RUN: '1' })).out).dry, fs.readFileSync(log, 'utf8')], [true, '']);
+  }
   const r = await run({ goal: 'G', parent: '', steps: [step(0), step(1, false), step(2)] }, { VL_MULTICA_PROJECT: 'Multica', VL_MULTICA_LABELS: 'infra,cleanup,ghost' });
   eq('每建好一个写一行：父工单、第 1 步、第 3 步，再加最后的总结', r.lines.map((l) => [l.parent, l.steps.map((x) => x.index)]), [['INFR-1', []], ['INFR-1', [0]], ['INFR-1', [0, 2]], ['INFR-1', [0, 2]]]);
   const calls = fs.readFileSync(log, 'utf8');
@@ -230,6 +252,25 @@ for(const x of p.steps.filter(x=>x.create&&!x.ticket)){if(!p.parent&&done.length
     eq('超时也记在问答里：父工单和已建的两步', [plan().parent, plan().steps.map((x) => x.ticket?.note ?? null)], ['P-1', ['T-0', 'T-1', null, null]]);
     const t2 = await (await pp([2, 3])).json();
     eq('重试：接着用父工单，只建没建的两步', [t2.ok, t2.parent, t2.steps.map((x) => x.index), plan().steps.map((x) => x.ticket?.note ?? null)], [true, 'P-1', [2, 3], ['T-0', 'T-1', 'T-2', 'T-3']]);
+    // ---- passage：学习者选了一段字 ----
+    write([{ id: 'file', label: '写文件', args: { title: '' }, run: { type: 'file', path: out } }, { id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out } }, { id: 'pslow', label: '慢', for: 'passage', run: { type: 'command', argv: [process.execPath, '-e', 'setTimeout(()=>{},700)'] } }]);
+    fs.writeFileSync(qf, JSON.stringify({ id: 'q1', at: '2026-01-01T00:00:00Z', q: '存下来的问题', blocks: [{ t: 'text', md: '存下来的回答' }, { t: 'next', items: [item({ action: 'pa' })] }] }));
+    fs.rmSync(out, { force: true });
+    const ps = (body, headers) => post({ qa: 'q1', action: 'pa', passage: '选中的这段', ...body }, headers);
+    eq('passage：没有的问答', (await ps({ qa: 'nope' })).status, 404);
+    eq('passage：没登记的动作', (await ps({ action: 'gone' })).status, 404);
+    eq('passage：不是 for: passage 的动作不认', (await ps({ action: 'file' })).status, 404);
+    eq('passage：没选字', (await ps({ passage: '  ' })).status, 400);
+    eq('passage：别的网站发来的不认', (await ps({}, { Origin: 'http://evil.example' })).status, 403);
+    eq('「接下来」里不能用 passage 动作', (await post({ qa: 'q1', block: 1, item: 0 })).status, 404);
+    eq('passage 都被拒时一次都没跑', fs.existsSync(out), false);
+    const pr = await ps({ context: { question: '页面自己编的' }, args: { x: 1 } });
+    eq('passage：动作跑了', await pr.json(), { ok: true, note: 'out.jsonl' });
+    const pl = JSON.parse(fs.readFileSync(out, 'utf8').trim());
+    eq('passage：选中的字、问题、回答、页面；问题回答取自存下的问答，不取页面传的', [pl.passage, pl.args, pl.context.question, pl.context.answer, pl.context.page], [{ text: '选中的这段' }, {}, '存下来的问题', '存下来的回答', `${base}/${slug}/`]);
+    const [p1, p2] = await Promise.all([ps({ action: 'pslow' }), new Promise((res) => setTimeout(res, 200)).then(() => ps({ action: 'pslow' }))]);
+    eq('passage：同一段字同时点两下只做一遍', [p1.status, p2.status], [200, 409]);
+    eq('passage：不同的字不互相挡', (await Promise.all([ps({ action: 'pslow', passage: 'a' }), ps({ action: 'pslow', passage: 'b' })])).map((x) => x.status), [200, 200]);
   } finally { srv.kill(); }
 }
 fs.rmSync(root, { recursive: true, force: true });

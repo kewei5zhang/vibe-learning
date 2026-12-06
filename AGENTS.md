@@ -36,7 +36,7 @@
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
 | `actions.mjs` | 回答后面「接下来」里的动作：读学习者数据目录的 `actions.json`、运行（command、file、webhook 三种）、写进回答格式的那一段。格式写在文件开头 |
-| `examples/` | 动作的例子：`actions.multica.json` 和 `multica-plan.mjs`（把「拆成几步」建成 Multica 的父工单加分阶段的子工单，项目和标签在 `run.env` 里设，`VL_DRY_RUN=1` 只说不建） |
+| `examples/` | 动作的例子：`actions.multica.json`、`multica-passage.mjs`（把选中的一段字建成一个 Multica 工单，带上问题、回答、课的地址）和 `multica-plan.mjs`（把「拆成几步」建成 Multica 的父工单加分阶段的子工单，项目和标签在 `run.env` 里设，`VL_DRY_RUN=1` 只说不建） |
 | `check-actions.mjs` | `node check-actions.mjs`：查 `actions.json` 的读取、动作的运行、`/api/act` 认不认没登记的东西（另起一个服务，端口 4189） |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
@@ -72,6 +72,7 @@
 - 「拆成几步」（`{"t":"plan",…}`，`answer-spec.md` 同名一节）：回答教的是要分几步去做的事时，AI 在「接下来」前面多写一块：目标加 3 到 6 步，每步有标题和 `check`（做到什么算完成）。页面上每步一个勾（默认都勾），按钮是登记的动作名加要建几步。点下去只告诉服务「哪个问答的第几块、勾了哪几步（下标）」；`plan` 里写的动作必须登记成 `"for": "plan"`，「接下来」里则不能用这种动作。
 - plan 动作的命令拿到 `plan: { goal, parent, steps: [{ index, title, check, create, ticket }] }`，回 `{ parent, steps: [{ index, note, url }] }`。服务把每一步的工单记在 `steps[i].ticket`、父工单记在 `plan.parent`；中途失败也记下已经建好的，重试时命令看得到 `ticket` 和 `parent`，只建剩下的。命令没报告每一个要建的步骤就算失败。`"dry": true` 什么都不记。
 - plan 动作的命令每建好一个工单就写一行到标准输出（每行是到那时为止的全部结果），最后一行为准；超时（`run.timeoutSec`，plan 默认 30 秒加每个要建的工单 15 秒）或中途失败，服务照样记下已经写出的。页面上建过工单的 plan 一直显示，没建过的只在这一页最后一个回答上显示；按钮上写明除了几步还要多建一个父工单。
+- 选一段字交给动作（`"for": "passage"`）：学习者在回答里（不含问题）选了字，工具条上每个登记成 `passage` 的动作多一个按钮。点下去页面只发 `{ qa, action, passage }`；服务检查动作是登记成 `passage` 的，问题、回答、页面从存下的问答里取，不信页面传的，命令拿到 `{ action, args: {}, context, passage: { text } }`，回 `{ note, url }`。同一段字同一个动作在做的时候再点会被拒（409）。AI 不知道有这种动作（`actionsNote` 不写它），「接下来」和 plan 也不能用它，反过来 passage 不能用别的。这一步服务不记结果，只在页面上提示一下；动作自己去重（Multica 不收重复的标题）。
 - 动作命令的设置（项目、标签这类）放在 `actions.json` 里这个动作的 `run.env`，不让 AI 决定：它看不到你的项目和标签，会编。
 - 登记的动作会写进回答格式；`actions.json` 改了要刷新页面才生效（页面和 AI 看到的动作清单是打开页面时定的）。
 

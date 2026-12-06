@@ -470,6 +470,28 @@ async function ask(req, res, dir) {
 
 // ---------- 接下来里的动作：学习者点了，服务照他登记的 actions.json 去做（见 actions.mjs） ----------
 const ACT_BUSY = new Set();
+// 给动作看的背景：哪个项目、问了什么、答了什么、在哪一页
+function contextOf(dir, slug, qa) {
+  const topic = readJson(path.join(dir, 'topic.json')) ?? {};
+  const answer = qa.blocks.filter((b) => b?.t === 'text' && typeof b.md === 'string').map((b) => b.md).join('\n\n').slice(0, 4000);
+  return { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` };
+}
+// 学习者在回答里选了一段字、点了工具条上的 passage 动作：把这段字连同问题、回答、页面交给动作。动作只能是登记成 for: passage 的
+async function actPassage(res, dir, slug, body, qa) {
+  const text = typeof body.passage === 'string' ? body.passage.trim().slice(0, 2000) : '';
+  if (!text) return json(res, 400, { error: 'empty_passage' });
+  const action = loadActions(ROOT).find((a) => a.id === body.action && a.for === 'passage');
+  if (!action) return json(res, 404, { error: 'unknown_action' });
+  // 同一段字、同一个动作，正在做的时候不再做第二遍
+  const key = `${slug}/${qa.id ?? body.qa}/passage/${action.id}/${text}`;
+  if (ACT_BUSY.has(key)) return json(res, 409, { error: 'busy' });
+  ACT_BUSY.add(key);
+  try {
+    const r = await runAction(action, { action: action.id, args: {}, context: contextOf(dir, slug, qa), passage: { text } }, { cwd: ROOT, timeoutMs: Math.min(600000, action.run.timeoutSec ? action.run.timeoutSec * 1000 : 30000) });
+    console.log(`${new Date().toISOString()} action ${action.id} ${slug}/${body.qa} passage ${r.ok ? 'ok' : 'failed: ' + r.error}`);
+    return json(res, 200, r);
+  } finally { ACT_BUSY.delete(key); }
+}
 async function act(req, res, dir, slug) {
   const body = await readBody(req, res);
   if (body === undefined) return;
@@ -477,12 +499,13 @@ async function act(req, res, dir, slug) {
   const f = ID.test(body?.qa ?? '') ? path.join(dir, 'data', 'qa', body.qa + '.json') : null;
   const qa = f ? readJson(f) : null;
   if (!qa) return json(res, 404, { error: 'unknown_qa' });
+  if (body.passage !== undefined) return actPassage(res, dir, slug, body, qa);
   const block = Array.isArray(qa.blocks) ? qa.blocks[body.block] : null;
   const plan = block?.t === 'plan' ? block : null;
   const item = !plan && block?.t === 'next' && Array.isArray(block.items) ? block.items[body.item] : null;
   if (!plan && item?.kind !== 'action') return json(res, 404, { error: 'unknown_item' });
   // plan 只能用登记成 for: plan 的动作，「接下来」只能用不是 plan 的
-  const action = loadActions(ROOT).find((a) => a.id === (plan ? plan.action : item.action) && (a.for === 'plan') === !!plan);
+  const action = loadActions(ROOT).find((a) => a.id === (plan ? plan.action : item.action) && a.for === (plan ? 'plan' : 'item'));
   if (!action) return json(res, 404, { error: 'unknown_action' });
   // 做过的不再做；正在做的也不再做第二遍（动作可能是建工单这类做两遍就重复的事）
   const key = `${slug}/${body.qa}/${body.block}/${plan ? 'plan' : body.item}`;
@@ -494,10 +517,8 @@ async function act(req, res, dir, slug) {
   if (ACT_BUSY.has(key)) return json(res, 409, { error: 'busy' });
   ACT_BUSY.add(key);
   try {
-    const topic = readJson(path.join(dir, 'topic.json')) ?? {};
-    const answer = qa.blocks.filter((b) => b?.t === 'text' && typeof b.md === 'string').map((b) => b.md).join('\n\n').slice(0, 4000);
     const args = cleanArgs(action, plan ? {} : item.args);
-    const payload = { action: action.id, args, context: { topic: { slug, title: topic.title ?? slug }, question: qa.q, answer, page: `${BASE}/${slug}/` } };
+    const payload = { action: action.id, args, context: contextOf(dir, slug, qa) };
     // 每一步带上：下标、标题、做到什么算完成、这次要不要建、建过了的工单（命令用它跳过，重试不重复）
     if (plan) payload.plan = { goal: plan.goal, parent: plan.parent || '', steps: steps.map((st, i) => ({ index: i, title: st.title, check: st.check || '', create: todo.includes(i), ticket: st.ticket ? { note: st.ticket.note, url: st.ticket.url } : null })) };
     // 最多跑多久：动作自己写了 timeoutSec 就用它；plan 默认 30 秒加每个要建的工单 15 秒（父工单也算），最多 10 分钟

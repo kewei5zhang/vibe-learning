@@ -8,7 +8,7 @@
 //     "label": "记到我的看板",                    // 按钮上的字
 //     "hint": "什么时候该提议这个动作（给 AI 看的一句话）",
 //     "args": { "title": "一句话标题", "note": "要记什么" },   // AI 要填的参数：名字 → 说明（给 AI 看的）
-//     "for": "plan",                          // 可选：这个动作只给「拆成几步」（plan）用；不写就是给「接下来」用
+//     "for": "plan",                          // 可选：plan＝只给「拆成几步」用；passage＝学习者在回答里选一段字，工具条上就多一个这个按钮（AI 不提议，不用写 args）；不写就是给「接下来」用
 //     "run": { "type": "command", "argv": ["/绝对路径/脚本", "参数"], "env": { "变量": "值" }, "timeoutSec": 120 }   // 或 file、webhook，见下；env、timeoutSec 只有 command 有：给命令加几个环境变量（项目、标签这类设置），和最多跑多久（默认 30 秒；plan 动作默认按步数算）
 // } ] }
 //
@@ -16,7 +16,7 @@
 //   command：运行 argv（不经过 shell；靠服务的 PATH 找命令，找不到就写绝对路径），一份 JSON 从标准输入给它。超过 30 秒整组进程一起停，页面说「可能已经做了一部分」。标准输出写 {"url":"…","note":"…"} 或一句话，页面会显示。退出码不是 0 算失败。
 //   file：往 path 这个文件末尾加一行 JSON。
 //   webhook：把同一份 JSON POST 到 url。
-// 给动作的 JSON：{ action, args, context: { topic: {slug, title}, question, answer, page } }；plan 动作还有 plan: { goal, parent, steps: [{ index, title, done, create, ticket }] }。
+// 给动作的 JSON：{ action, args, context: { topic: {slug, title}, question, answer, page } }；passage 动作还有 passage: { text: 选中的那段字 }；plan 动作还有 plan: { goal, parent, steps: [{ index, title, done, create, ticket }] }。
 // plan 动作的命令在标准输出写 {"note","parent":"父工单编号","steps":[{"index":0,"note":"第 1 步的工单编号","url":"…"}]}。每建好一个工单就写一行（每一行是到那时为止的全部结果），最后一行为准：命令中途失败（退出码不是 0）、或者超时被停掉，已经写出的也会被记下，重试时不再重做。写 "dry":true 表示只是试运行，什么都不记。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,7 +54,7 @@ export function loadActions(root) {
     // env：只收字符串，名字是大写字母、数字、下划线
     const env = {};
     if (r.type === 'command') for (const [k, v] of Object.entries(r.env && typeof r.env === 'object' ? r.env : {})) if (/^[A-Z_][A-Z0-9_]{0,59}$/.test(k) && typeof v === 'string') env[k] = v.slice(0, 500);
-    out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', for: a.for === 'plan' ? 'plan' : 'item', args, run: r.type === 'command' ? { ...r, env, ...(Number.isInteger(r.timeoutSec) && r.timeoutSec >= 1 && r.timeoutSec <= 600 ? { timeoutSec: r.timeoutSec } : {}) } : r });
+    out.push({ id: a.id, label: String(a.label).slice(0, 60), hint: str(a.hint) ? String(a.hint).slice(0, 300) : '', for: a.for === 'plan' ? 'plan' : a.for === 'passage' ? 'passage' : 'item', args, run: r.type === 'command' ? { ...r, env, ...(Number.isInteger(r.timeoutSec) && r.timeoutSec >= 1 && r.timeoutSec <= 600 ? { timeoutSec: r.timeoutSec } : {}) } : r });
   }
   return out;
 }
@@ -64,9 +64,11 @@ export const publicActions = (actions) => actions.map(({ id, label, hint, args, 
 
 // 写进回答格式后面，告诉 AI 有哪些动作可以提议
 export function actionsNote(actions) {
+  // passage 动作是学习者自己选了一段字再点的，AI 不提议，也就不告诉它
+  actions = actions.filter((a) => a.for !== 'passage');
   if (!actions.length) return '';
   const line = (a) => `- \`${a.id}\`（按钮：${a.label}）${a.hint ? '：' + a.hint : ''}` + (Object.keys(a.args).length ? '\n  参数：' + Object.entries(a.args).map(([k, v]) => `${k}（${v}）`).join('、') : '');
-  const items = actions.filter((a) => a.for !== 'plan');
+  const items = actions.filter((a) => a.for === 'item');
   const plans = actions.filter((a) => a.for === 'plan');
   return '\n\n## 可用的动作（本机登记的）\n' +
     (items.length ? '\n「接下来」里的 action 只能用下面这些 id，参数只填它列出的名字。没有合适的就不提议动作。\n\n' + items.map(line).join('\n') + '\n' : '') +

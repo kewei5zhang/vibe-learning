@@ -25,7 +25,7 @@ if (lint.errors.length) {
 // 页面从本机服务的 /_vendor/ 取开源库；这里用 file:// 打开，换成 vendor/ 的文件地址
 // 语言用环境变量 VIBE_LEARNING_LANG 指定（默认中文）：两种语言各跑一遍
 // 登记了一个动作，好检查「接下来」里的动作按钮
-const ACTIONS = [{ id: 'record', label: '记下来', hint: '', for: 'item', args: { title: '', note: '' } }, { id: 'tickets', label: '建成工单', hint: '', for: 'plan', args: {} }];
+const ACTIONS = [{ id: 'record', label: '记下来', hint: '', for: 'item', args: { title: '', note: '' } }, { id: 'tickets', label: '建成工单', hint: '', for: 'plan', args: {} }, { id: 'sel', label: '选段建工单', hint: '', for: 'passage', args: {} }];
 const pageHtml = renderTopic(dir, loadLocale(normalizeLang(process.env.VIBE_LEARNING_LANG) || DEFAULT_LANG), ACTIONS).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
 const chrome = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -512,12 +512,28 @@ const runner = `<script>
       const n = sample().querySelectorAll('mark.hl').length;
       un.click();
       if (sample().querySelectorAll('mark.hl').length >= n) out.push({ where: '标记', kind: '点「取消标记」没取消', detail: '' });
+      selectText(sample().querySelector('.a-text'), 0, 5);
+    },
+    () => {
+      // 选一段回答，工具条上有登记的 passage 动作；点了只说哪个问答、哪个动作、哪段字
+      const bar = document.getElementById('selbar');
+      const btn = !bar.hidden && bar.querySelector('[data-sb="act"][data-act="sel"]');
+      if (!btn) { out.push({ where: '选段动作', kind: '选中回答里的字后，工具条上没有登记的 passage 动作', detail: '' }); return; }
+      if (btn.textContent !== '选段建工单') out.push({ where: '选段动作', kind: '按钮上不是登记的名字', detail: btn.textContent });
+      if (bar.querySelector('[data-act="record"], [data-act="tickets"]')) out.push({ where: '选段动作', kind: '工具条上不该有「接下来」或 plan 的动作', detail: '' });
+      const f = window.fetch;
+      window.fetch = async (u, init) => { window.__VL_PASSAGE = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, note: 'MUL-9' }) }; };
+      btn.click();
+      window.fetch = f;
+      const r = window.__VL_PASSAGE;
+      if (!r || r.u !== 'api/act' || r.body.action !== 'sel' || r.body.qa !== 'zz-check' || !r.body.passage || r.body.passage !== r.body.passage.trim() || Object.keys(r.body).sort().join() !== 'action,passage,qa') out.push({ where: '选段动作', kind: '点了以后发给服务的内容不对（只该有 qa、action、passage）', detail: JSON.stringify(r) });
       selectText(question(), 6, 9);
     },
     () => {
       const bar = document.getElementById('selbar');
       if (bar.hidden) { out.push({ where: '标记', kind: '在问题里选中文字后没出工具条', detail: '' }); return; }
       if (bar.querySelector('[data-sb="note"]')) out.push({ where: '标记', kind: '问题里的工具条不该有「问 Claude」', detail: '' });
+      if (bar.querySelector('[data-sb="act"]')) out.push({ where: '标记', kind: '问题里的工具条不该有 passage 动作', detail: '' });
       const n = question().querySelectorAll('mark.hl').length;
       bar.querySelector('[data-sb="mark"]').click();
       if (question().querySelectorAll('mark.hl').length <= n) out.push({ where: '标记', kind: '在问题里点「标记」没标上', detail: '' });
