@@ -24,7 +24,8 @@ fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
 process.stdin.resume();
 process.stdin.on('end', () => {
   if (fs.existsSync(${JSON.stringify(path.join(root, 'hang'))})) { setInterval(() => {}, 1000); return; }
-  console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'hello' }));
+  const out = () => console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'hello' }));
+  if (fs.existsSync(${JSON.stringify(path.join(root, 'slow'))})) setTimeout(out, ${Number(process.env.VL_ASK_SLOW_MS) || 3000}); else out();
 });
 `, { mode: 0o755 });
 let log = '';
@@ -82,37 +83,52 @@ try {
   eq('断开：claude 子进程被停掉', alive(pid), false);
   // 页面：服务的响应一直开着、但再没有任何字（服务卡死了）：页面用服务告诉它的时间（ping 间隔的 4 倍）判断，显示「连接断了」，而不是一直数秒
   const chrome = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((c) => fs.existsSync(c));
-  if (chrome) {
-    srv.kill();
-    await sleep(300);
-    const srv2 = spawn(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'serve.mjs'), 'run'], { env: { ...process.env, PATH: stubDir + path.delimiter + process.env.PATH, VIBE_LEARNING_HOME: root, VIBE_LEARNING_PORT: String(port), VIBE_LEARNING_ASK_LIMIT_SEC: '600', VIBE_LEARNING_ASK_PING_MS: '250' }, stdio: 'ignore' });
+  srv.kill();
+  await sleep(300);
+  // 开一个服务（环境变量可调）和一个 Chrome，打开 ?ask=hi 让页面自己提问；用 Chrome 的调试接口读页面（--dump-dom 要等网络静下来，这条流一直开着，它永远不返回）
+  async function withPage(env, scenario) {
+    const server = spawn(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'serve.mjs'), 'run'], { env: { ...process.env, PATH: stubDir + path.delimiter + process.env.PATH, VIBE_LEARNING_HOME: root, VIBE_LEARNING_PORT: String(port), VIBE_LEARNING_ASK_LIMIT_SEC: '600', ...env }, stdio: 'ignore' });
+    let c;
     try {
       for (let i = 0; i < 50; i++) { try { await fetch(base + '/__vl'); break; } catch { await sleep(100); } }
-      // 用 Chrome 的调试接口读页面（--dump-dom 要等网络静下来，这条流一直开着，它永远不返回）
       const prof = fs.mkdtempSync(path.join(root, 'chrome-'));
       const dport = 9333;
-      const c = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${prof}`, `--remote-debugging-port=${dport}`, '--window-size=1200,800', `${base}/${slug}/?ask=hi`], { stdio: 'ignore', detached: true });
-      try {
-        let wsUrl = '';
-        for (let i = 0; i < 50 && !wsUrl; i++) { try { wsUrl = (await (await fetch(`http://127.0.0.1:${dport}/json/list`)).json()).find((t) => t.type === 'page')?.webSocketDebuggerUrl || ''; } catch { /* 还没起来 */ } if (!wsUrl) await sleep(200); }
-        const ws = new WebSocket(wsUrl);
-        await new Promise((r) => { ws.onopen = r; });
-        let id = 0;
-        const pend = new Map();
-        ws.onmessage = (m) => { const j = JSON.parse(m.data);  if (j.id && pend.has(j.id)) { pend.get(j.id)(j); pend.delete(j.id); } };
-        const evalJs = (expr) => new Promise((r) => { const n = ++id; pend.set(n, r); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }).then((j) => j.result?.result?.value);
-        const probe = "JSON.stringify({ pending: !!document.getElementById('pending'), toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent })";
-        // 先等页面开始回答（出现「在回答」的状态），再把服务冻住：连接还开着，但再也没有字出来
-        let st = {};
-        for (let i = 0; i < 40 && !st.pending; i++) { await sleep(200); st = JSON.parse((await evalJs(probe)) || '{}'); }
-        eq('页面：先进入了回答的状态', st.pending, true);
-        srv2.kill('SIGSTOP');
-        for (let i = 0; i < 40 && !st.toast; i++) { await sleep(200); st = JSON.parse((await evalJs(probe)) || '{}'); }
-        eq('页面：服务冻住后，一会儿就显示「连接断了」', /连接断了|Connection lost/.test(st.toast || ''), true);
-        eq('页面：不再一直数秒（没有在回答的状态）', st.pending, false);
-        ws.close();
-      } finally { try { process.kill(-c.pid, 'SIGKILL'); } catch { /* 已经退出 */ } }
-    } finally { srv2.kill('SIGCONT'); srv2.kill(); }
+      c = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${prof}`, `--remote-debugging-port=${dport}`, '--window-size=1200,800', `${base}/${slug}/?ask=hi`], { stdio: 'ignore', detached: true });
+      let wsUrl = '';
+      for (let i = 0; i < 50 && !wsUrl; i++) { try { wsUrl = (await (await fetch(`http://127.0.0.1:${dport}/json/list`)).json()).find((t) => t.type === 'page')?.webSocketDebuggerUrl || ''; } catch { /* 还没起来 */ } if (!wsUrl) await sleep(200); }
+      const ws = new WebSocket(wsUrl);
+      await new Promise((r) => { ws.onopen = r; });
+      let id = 0;
+      const pend = new Map();
+      ws.onmessage = (m) => { const j = JSON.parse(m.data); if (j.id && pend.has(j.id)) { pend.get(j.id)(j); pend.delete(j.id); } };
+      const evalJs = (expr) => new Promise((r) => { const n = ++id; pend.set(n, r); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }).then((j) => j.result?.result?.value);
+      const probe = async () => JSON.parse((await evalJs("JSON.stringify({ pending: !!document.getElementById('pending'), toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent, answered: /hello/.test((document.getElementById('stream') || document.body).textContent) })")) || '{}');
+      const until = async (pred, n = 40) => { let st = {}; for (let i = 0; i < n; i++) { await sleep(200); st = await probe(); if (pred(st)) break; } return st; };
+      await scenario({ until, freeze: () => server.kill('SIGSTOP') });
+      ws.close();
+    } finally { try { if (c) process.kill(-c.pid, 'SIGKILL'); } catch { /* 已经退出 */ } server.kill('SIGCONT'); server.kill(); await sleep(300); }
+  }
+  if (chrome) {
+    // 服务的响应一直开着、但再没有任何字（服务冻住了）：页面按服务告诉它的时间（ping 间隔的 4 倍）判断，显示「连接断了」，而不是一直数秒
+    fs.writeFileSync(path.join(root, 'hang'), '');
+    await withPage({ VIBE_LEARNING_ASK_PING_MS: '250' }, async ({ until, freeze }) => {
+      let st = await until((x) => x.pending);
+      eq('页面：先进入了回答的状态', st.pending, true);
+      await sleep(600); // 等第一行 ping 到
+      freeze();
+      st = await until((x) => x.toast);
+      eq('页面：服务冻住后，一会儿就显示「连接断了」', /连接断了|Connection lost/.test(st.toast || ''), true);
+      eq('页面：不再一直数秒（没有在回答的状态）', st.pending, false);
+    });
+    // 不发 ping 的服务（没重启的旧服务就是这样）：安静几秒再给出回答，页面不能当成断了
+    fs.rmSync(path.join(root, 'hang'));
+    fs.writeFileSync(path.join(root, 'slow'), '');
+    await withPage({ VIBE_LEARNING_ASK_PING_MS: '0' }, async ({ until }) => {
+      let st = await until((x) => x.pending);
+      eq('不发 ping 的服务：页面进入了回答的状态', st.pending, true);
+      st = await until((x) => !x.pending, Math.ceil((Number(process.env.VL_ASK_SLOW_MS) || 3000) / 200) + 60);
+      eq('不发 ping 的服务：安静几秒后照常得到回答，没有「连接断了」', [st.pending, st.answered, st.toast], [false, true, '']);
+    });
   } else console.log('没找到 Chrome，页面那一项没测。');
 } finally { srv.kill(); }
 fs.rmSync(root, { recursive: true, force: true });

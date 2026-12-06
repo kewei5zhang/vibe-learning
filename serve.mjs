@@ -448,8 +448,9 @@ function rev(dir) {
 
 // ---------- 提问：交给本机的 AI，一行一行流回页面 ----------
 // 一次回答最长跑多久（环境变量 VIBE_LEARNING_ASK_LIMIT_SEC 可改，默认 15 分钟）；ping 多久一次
-const ASK_LIMIT_MS = (Number(process.env.VIBE_LEARNING_ASK_LIMIT_SEC) > 0 ? Number(process.env.VIBE_LEARNING_ASK_LIMIT_SEC) : 900) * 1000;
-const ASK_PING_MS = Number(process.env.VIBE_LEARNING_ASK_PING_MS) > 0 ? Number(process.env.VIBE_LEARNING_ASK_PING_MS) : 15000;
+const ASK_LIMIT_MS = Math.min(Number(process.env.VIBE_LEARNING_ASK_LIMIT_SEC) > 0 ? Number(process.env.VIBE_LEARNING_ASK_LIMIT_SEC) : 900, 2147483) * 1000; // setTimeout 最多约 24 天，再大会立刻触发
+// VIBE_LEARNING_ASK_PING_MS=0：不发 ping（和以前的版本一样，只用来测页面对没有 ping 的服务也行）
+const ASK_PING_MS = process.env.VIBE_LEARNING_ASK_PING_MS === '0' ? 0 : Number(process.env.VIBE_LEARNING_ASK_PING_MS) > 0 ? Number(process.env.VIBE_LEARNING_ASK_PING_MS) : 15000;
 async function ask(req, res, dir) {
   const body = await readBody(req, res);
   if (body === undefined) return;
@@ -464,8 +465,8 @@ async function ask(req, res, dir) {
   const note = (what) => console.log(`${new Date().toISOString()} ask ${what} after ${Math.round((Date.now() - t0) / 1000)}s`);
   // 一开始、之后每 15 秒写一行 ping：页面靠它知道服务还活着（查资料、想很久的时候没有别的字出来），也让响应头马上发出去
   // 第一行还带上「多久没动静就算断了」（ping 间隔的 4 倍），页面照这个等
-  send({ ping: true, stall: ASK_PING_MS * 4 });
-  const beat = setInterval(() => send({ ping: true }), ASK_PING_MS);
+  if (ASK_PING_MS) send({ ping: true, stall: ASK_PING_MS * 4 });
+  const beat = ASK_PING_MS ? setInterval(() => send({ ping: true }), ASK_PING_MS) : 0;
   const run = runAgent({
     prompt: flatten(turns),
     cwd: dir,

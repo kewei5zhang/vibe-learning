@@ -2809,12 +2809,14 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       let text = '';
       let end = null;
       let r;
-      // 看门狗：一段时间一点动静都没有（服务每 15 秒会发一行 ping，查资料时也会发状态），就当连接断了，别一直数秒
-      let STALL_MS = 60000; // 服务第一行 ping 会告诉页面它的 ping 间隔，之后按那个的 4 倍等
+      // 看门狗：服务会定时发 ping（查资料时也有状态），一段时间一点动静都没有，就当连接断了，别一直数秒。
+      // 只有见过 ping 才开始盯：没重启的旧服务不发 ping，想很久不出声是正常的；响应头迟迟不来（旧服务要等第一个字才发头）只给一个很长的上限
+      let STALL_MS = 300000;
       const ac = new AbortController();
       let stalled = false;
+      let armed = true;
       let dog = 0;
-      const feed = () => { clearTimeout(dog); dog = setTimeout(() => { stalled = true; ac.abort(); }, STALL_MS); };
+      const feed = () => { clearTimeout(dog); if (armed) dog = setTimeout(() => { stalled = true; ac.abort(); }, STALL_MS); };
       if (opts.signal) { if (opts.signal.aborted) ac.abort(); else opts.signal.addEventListener('abort', () => ac.abort(), { once: true }); }
       const why = (other) => (stalled ? 'stalled' : aborted() ? 'cancelled' : other);
       feed();
@@ -2822,6 +2824,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         r = await fetch('api/ask', Object.assign(body('POST', { turns }), { signal: ac.signal }));
       } catch { clearTimeout(dog); throw fail(why('service_down'), { text }); }
       if (!r.ok || !r.body) { clearTimeout(dog); throw fail('upstream_error', { text }); }
+      armed = false; // 头到了：等见到第一行 ping 再盯
+      clearTimeout(dog);
       const reader = r.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
@@ -2836,7 +2840,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
             buf = buf.slice(i + 1);
             let m;
             try { m = JSON.parse(line); } catch { continue; }
-            if (m.ping) { if (m.stall >= 100 && m.stall <= 600000) STALL_MS = m.stall; continue; }
+            if (m.ping) { if (m.stall >= 100 && m.stall <= 600000) STALL_MS = m.stall; else if (!armed) STALL_MS = 60000; armed = true; continue; }
             if (typeof m.delta === 'string') {
               text += m.delta;
               if (opts.onText) opts.onText({ text, delta: m.delta });
