@@ -213,6 +213,15 @@ button.trail-i:hover { color: var(--accent); }
 #ask-status { margin-top: 6px; }
 
 /* ---------- 选中一段：问 Claude、标记 ---------- */
+mark.tk { background: transparent; color: inherit; border-bottom: 2px solid var(--accent); cursor: pointer; }
+tspan.tk { text-decoration: underline; text-decoration-color: var(--accent); cursor: pointer; }
+.tk-form { display: flex; flex-direction: column; gap: 10px; }
+.tk-q { margin: 0; padding: 6px 12px; border-left: 3px solid var(--rule); color: var(--ink-2); font-size: 13.5px; max-height: 5.5em; overflow: auto; white-space: pre-wrap; }
+.tk-l { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.tk-in { font: inherit; font-size: 14px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; }
+textarea.tk-in { resize: vertical; line-height: 1.5; }
+.tk-st { font-size: 12.5px; color: var(--ink-3); min-height: 1.4em; }
+.tk-bt { display: flex; justify-content: flex-end; gap: 8px; }
 mark.hl { background: var(--marker); color: var(--marker-ink); border-radius: 2px; cursor: pointer; }
 tspan.hl { fill: var(--r-causes); font-weight: 700; cursor: pointer; }
 tspan.cm { text-decoration: underline; cursor: pointer; }
@@ -1478,7 +1487,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     fixDrawings($('stream'));
     linkTimes($('stream'));
     applySteps($('stream'));
-    for (const qa of qs) { applyMarks(qa); applyAnchors(qa); }
+    for (const qa of qs) { applyMarks(qa); applyTickets(qa); applyAnchors(qa); }
     document.querySelectorAll('.card-input').forEach((el) => { if (el.value) fit(el, 120); });
     if (focused) { const el = document.querySelector('.card-input[data-t="' + CSS.escape(focused) + '"]'); if (el) el.focus({ preventScroll: true }); }
     ro.disconnect();
@@ -2022,27 +2031,83 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     renderStream();
     saveQA(qa);
   }
-  // 选中的一段字交给登记的 passage 动作：只说哪个问答、哪个动作、哪段字；问题、回答、页面由服务从存下的问答里取
-  async function runPassage(info, id) {
-    // 发的是选中时看到的字（getSelection），不是按位置从整段文字里切的：那样段落、标题会连在一起，一步步的图里藏着的几页也会混进来
+  // 选中的一段字交给登记的 passage 动作：先开一个对话框，让 AI 起草标题和描述，学习者改完再点创建。
+  // 发的是选中时看到的字（getSelection），不是按位置从整段文字里切的：那样段落、标题会连在一起，一步步的图里藏着的几页也会混进来
+  let TK = null; // 开着的这一个对话框：{ info, id, text, ac, dirty, busy }
+  new MutationObserver(() => { if ($('modal').hidden && TK) { TK.ac.abort(); TK = null; } }).observe($('modal'), { attributes: true, attributeFilter: ['hidden'] });
+  const firstSentence = (t) => String(t).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s|(?<=[。！？])/)[0].slice(0, 100);
+  function openTicket(info, id) {
     const text = String(info.text || '').slice(0, 2000);
-    if (!text) return;
     const act = ACTIONS.find((x) => x.id === id && x.for === 'passage');
-    toast(i18n('正在发出…'));
+    if (!text || !act) return;
+    const [a, b] = trimRange(info.full, info.start, info.end);
+    TK = { qa: info.qa, id, text, anchor: { start: a, end: b, text: info.full.slice(a, b) }, ac: new AbortController(), dirty: false, busy: false };
+    $('modal-title').textContent = act.label;
+    $('modal-body').innerHTML = '<div class="tk-form"><blockquote class="tk-q">' + esc(text.slice(0, 400)) + (text.length > 400 ? '…' : '') + '</blockquote>' +
+      '<label class="tk-l">' + i18n('标题') + '<input id="tk-title" class="tk-in" maxlength="200"></label>' +
+      '<label class="tk-l">' + i18n('描述') + '<textarea id="tk-desc" class="tk-in" rows="11"></textarea></label>' +
+      '<div class="tk-st" id="tk-st"></div><div class="tk-bt"><button type="button" class="btn" id="tk-cancel">' + i18n('取消') + '</button><button type="button" class="btn primary" id="tk-go">' + esc(act.label) + '</button></div></div>';
+    // 先放上选中的字当底稿，学习者马上就能改；AI 起草好了再换成它的（只要学习者还没动手改）
+    $('tk-title').value = firstSentence(text);
+    $('tk-desc').value = '> ' + text.replace(/\n/g, '\n> ');
+    $('tk-st').textContent = i18n('正在让 AI 起草…');
+    for (const el of [$('tk-title'), $('tk-desc')]) el.addEventListener('input', () => { if (TK) TK.dirty = true; });
+    $('modal').hidden = false;
+    $('tk-title').focus();
+    const mine = TK;
+    fetch('api/draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: info.qa.id, action: id, passage: text }), signal: mine.ac.signal })
+      .then((r) => r.json().catch(() => ({})))
+      .then((j) => {
+        if (TK !== mine) return;
+        if (j && j.title && j.description) {
+          if (mine.dirty) $('tk-st').textContent = i18n('AI 起草好了，但你已经在改了，没有覆盖。');
+          else { $('tk-title').value = j.title; $('tk-desc').value = j.description; $('tk-st').textContent = i18n('AI 起草的，你可以改。'); }
+        } else $('tk-st').textContent = i18n('AI 没起草出来，先用你选的字，请自己改。');
+      })
+      .catch(() => { if (TK === mine && !mine.ac.signal.aborted) $('tk-st').textContent = i18n('AI 没起草出来，先用你选的字，请自己改。'); });
+  }
+  async function createTicket() {
+    const t = TK;
+    if (!t || t.busy) return;
+    const title = $('tk-title').value.trim();
+    if (!title) { $('tk-title').focus(); return; }
+    t.busy = true;
+    $('tk-go').disabled = true;
+    $('tk-st').textContent = i18n('正在发出…');
+    const act = ACTIONS.find((x) => x.id === t.id);
     try {
-      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: info.qa.id, action: id, passage: text }) });
+      // 只说哪个问答、哪个动作、选中的字和位置、改过的标题和描述；问题、回答、页面由服务从存下的问答里取
+      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: t.qa.id, action: t.id, passage: t.text, anchor: t.anchor, args: { title, description: $('tk-desc').value } }) });
       const j = await r.json().catch(() => ({}));
-      // 成了带上命令给的链接；没做成的说法留久一点，别一低头就错过
-      if (j && j.ok) toast((act ? act.label + i18n('：') : '') + String(j.note || 'OK'), 12000, j.url);
-      else toast(i18n('没做成：') + ((j && j.error) || ''), 12000);
-    } catch { toast(i18n('没做成：服务没有回应'), 12000); }
+      if (j && j.ok) {
+        // 服务已经把「哪一段建了工单」记在问答里；页面这份跟上，标记马上画出来
+        if (j.ticket) { t.qa.tickets = arr(t.qa.tickets).concat([j.ticket]); renderStream(); }
+        if (TK === t) $('modal').hidden = true;
+        toast((act ? act.label + i18n('：') : '') + String(j.note || 'OK'), 12000, j.url);
+        return;
+      }
+      $('tk-st').textContent = i18n('没做成：') + ((j && j.error) || '');
+    } catch { $('tk-st').textContent = i18n('没做成：服务没有回应'); }
+    t.busy = false;
+    $('tk-go').disabled = false;
+  }
+  // 建过工单的那一段：画一道线，点它打开工单
+  function applyTickets(qa) {
+    const root = answerOf(qa);
+    const list = arr(qa.tickets);
+    if (!root || !list.length) return;
+    const full = root.textContent;
+    list.forEach((m, i) => {
+      const r = locate(full, m);
+      if (r) wrapRange(root, r[0], r[1], (svg) => { const el = svg ? document.createElementNS(SVG_NS, 'tspan') : document.createElement('mark'); el.setAttribute('class', 'tk'); el.dataset.i = i; el.setAttribute('title', (m.note || '') + (m.title ? ' — ' + m.title : '')); return el; });
+    });
   }
   function barAction(act, id) {
     const info = SB;
     hideBar();
     window.getSelection().removeAllRanges();
     if (!info) return;
-    if (act === 'act') runPassage(info, id);
+    if (act === 'act') openTicket(info, id);
     else if (act === 'note') startNote(info);
     else if (act === 'mark') addMark(info);
     else if (act === 'unmark') {
@@ -2307,6 +2372,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!window.getSelection().isCollapsed) return;
     const cm = x.closest('#main .cm');
     if (cm) { if (S.draft && S.draft.t !== cm.dataset.t) dropDraft(); activate(cm.dataset.t); return; }
+    const tk = x.closest('#main .tk');
+    if (tk && window.getSelection().isCollapsed) {
+      const qa = qaById(tk.closest('.qa').dataset.qa);
+      const m = qa && arr(qa.tickets)[+tk.dataset.i];
+      if (m && /^https?:\/\//.test(m.url || '')) window.open(m.url, '_blank', 'noopener'); else if (m) toast(m.note || m.title || '', 6000);
+      return;
+    }
     const mk = x.closest('#main .hl');
     if (mk) {
       const qa = qaById(mk.closest('.qa').dataset.qa);
@@ -2339,6 +2411,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 返回：开着地图就先关上地图；不然退回上一步
   $('btn-back').addEventListener('click', goBack);
   $('map-close').addEventListener('click', closeMap);
+  $('modal-body').addEventListener('click', (e) => { if (e.target.closest('#tk-go')) createTicket(); else if (e.target.closest('#tk-cancel')) $('modal').hidden = true; });
+  $('modal-body').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.closest('#tk-desc, #tk-title')) { e.preventDefault(); createTicket(); } });
   $('modal-close').addEventListener('click', () => { $('modal').hidden = true; });
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) $('modal').hidden = true; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').hidden = true; hideBar(); closeColorPop(); closeMap(); } });

@@ -521,13 +521,40 @@ const runner = `<script>
       if (!btn) { out.push({ where: '选段动作', kind: '选中回答里的字后，工具条上没有登记的 passage 动作', detail: '' }); return; }
       if (btn.textContent !== '选段建工单') out.push({ where: '选段动作', kind: '按钮上不是登记的名字', detail: btn.textContent });
       if (bar.querySelector('[data-act="record"], [data-act="tickets"]')) out.push({ where: '选段动作', kind: '工具条上不该有「接下来」或 plan 的动作', detail: '' });
-      const want = getSelection().toString().trim();
-      const f = window.fetch;
-      window.fetch = async (u, init) => { window.__VL_PASSAGE = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, note: 'MUL-9' }) }; };
+      window.__VL_WANT = getSelection().toString().trim();
+      window.__VL_FETCH = window.fetch;
+      window.__VL_CALLS = [];
+      window.fetch = async (u, init) => {
+        const body = JSON.parse(init.body);
+        window.__VL_CALLS.push({ u, body });
+        if (u === 'api/draft') return { ok: true, json: async () => ({ title: 'Drafted title', description: 'Drafted body' }) };
+        return { ok: true, json: async () => ({ ok: true, note: 'MUL-9', url: 'https://board.example/MUL-9', ticket: { ...body.anchor, at: '2026-01-01T00:00:00Z', action: body.action, title: body.args.title, note: 'MUL-9', url: 'https://board.example/MUL-9' } }) };
+      };
       btn.click();
-      window.fetch = f;
-      const r = window.__VL_PASSAGE;
-      if (!r || r.u !== 'api/act' || r.body.action !== 'sel' || r.body.qa !== 'zz-check' || !r.body.passage || r.body.passage !== r.body.passage.trim() || Object.keys(r.body).sort().join() !== 'action,passage,qa' || r.body.passage !== want) out.push({ where: '选段动作', kind: '点了以后发给服务的内容不对（只该有 qa、action、passage）', detail: JSON.stringify(r) });
+    },
+    () => {
+      // 点了按钮：先开对话框，AI 起草的标题和描述放进去，学习者能改；发给起草的只有 qa、action、passage
+      const d = window.__VL_CALLS[0];
+      if (!d || d.u !== 'api/draft' || Object.keys(d.body).sort().join() !== 'action,passage,qa' || d.body.passage !== window.__VL_WANT) { out.push({ where: '选段动作', kind: '点了以后没去让 AI 起草，或发的内容不对', detail: JSON.stringify(d) }); window.fetch = window.__VL_FETCH; return; }
+      const t = document.getElementById('tk-title');
+      const dsc = document.getElementById('tk-desc');
+      if (document.getElementById('modal').hidden || !t || !dsc) { out.push({ where: '选段动作', kind: '点了以后没开出可以改标题和描述的对话框', detail: '' }); window.fetch = window.__VL_FETCH; return; }
+      if (t.value !== 'Drafted title' || dsc.value !== 'Drafted body') out.push({ where: '选段动作', kind: 'AI 起草好的标题和描述没放进对话框', detail: t.value + ' | ' + dsc.value });
+      if (!document.querySelector('#tk-st').textContent) out.push({ where: '选段动作', kind: '对话框里没有说明这是 AI 起草的', detail: '' });
+      t.value = 'Edited title';
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('tk-go').click();
+    },
+    () => {
+      // 创建：发给服务的只有 qa、action、选中的字、位置、改过的标题和描述；建成了对话框关上，建过的那一段画上线
+      const c = window.__VL_CALLS[1];
+      window.fetch = window.__VL_FETCH;
+      const b = c && c.body;
+      if (!b || c.u !== 'api/act' || Object.keys(b).sort().join() !== 'action,anchor,args,passage,qa' || b.action !== 'sel' || b.qa !== 'zz-check' || b.passage !== window.__VL_WANT || b.args.title !== 'Edited title' || b.args.description !== 'Drafted body' || !(b.anchor.end > b.anchor.start)) out.push({ where: '选段动作', kind: '创建时发给服务的内容不对（要 qa、action、passage、anchor、改过的 args）', detail: JSON.stringify(c) });
+      if (!document.getElementById('modal').hidden) out.push({ where: '选段动作', kind: '建成了对话框没关', detail: '' });
+      const mk = sample().querySelector('mark.tk, tspan.tk');
+      if (!mk) out.push({ where: '选段动作', kind: '建过工单的那一段没画标记', detail: '' });
+      else if (!/MUL-9/.test(mk.getAttribute('title') || '')) out.push({ where: '选段动作', kind: '标记上没写工单编号', detail: mk.getAttribute('title') });
       selectText(question(), 6, 9);
     },
     () => {

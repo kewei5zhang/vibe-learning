@@ -16,7 +16,7 @@
 //   command：运行 argv（不经过 shell；靠服务的 PATH 找命令，找不到就写绝对路径），一份 JSON 从标准输入给它。超过 30 秒整组进程一起停，页面说「可能已经做了一部分」。标准输出写 {"url":"…","note":"…"} 或一句话，页面会显示。退出码不是 0 算失败。
 //   file：往 path 这个文件末尾加一行 JSON。
 //   webhook：把同一份 JSON POST 到 url。
-// 给动作的 JSON：{ action, args, context: { topic: {slug, title}, question, answer, page } }；passage 动作还有 passage: { text: 选中的那段字 }；plan 动作还有 plan: { goal, parent, steps: [{ index, title, check, create, ticket }] }。
+// 给动作的 JSON：{ action, args, context: { topic: {slug, title}, question, answer, page } }；passage 动作还有 passage: { text: 选中的那段字 }，args 是 { title, description }（学习者在对话框里改过的）；plan 动作还有 plan: { goal, parent, steps: [{ index, title, check, create, ticket }] }。
 // plan 动作的命令在标准输出写 {"note","parent":"父工单编号","steps":[{"index":0,"note":"第 1 步的工单编号","url":"…"}]}。每建好一个工单就写一行（每一行是到那时为止的全部结果），最后一行为准：命令中途失败（退出码不是 0）、或者超时被停掉，已经写出的也会被记下，重试时不再重做。写 "dry":true 表示只是试运行，什么都不记。
 import fs from 'node:fs';
 import path from 'node:path';

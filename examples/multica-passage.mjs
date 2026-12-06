@@ -28,8 +28,10 @@ process.stdin.on('data', (d) => { raw += d; }).on('end', async () => {
   const text = clip(passage.text, 2000);
   if (!text) return fail('no passage');
   // 标题：选中的第一句，一行以内
-  const title = clip(text.replace(/\s+/g, ' ').split(/(?<=[.!?])\s|(?<=[。！？])/)[0], 100);
-  const description = [
+  // 学习者在对话框里改过的标题和描述（AI 起草的）优先；没有就用选中的第一句和原文
+  const { args = {} } = JSON.parse(raw);
+  const title = clip(args.title, 120) || clip(text.replace(/\s+/g, ' ').split(/(?<=[.!?])\s|(?<=[。！？])/)[0], 100);
+  const description = args.description ? [clip(args.description, 6000), context.page && `Lesson: ${context.page}`].filter(Boolean).join('\n\n') : [
     `> ${text.replace(/\n/g, '\n> ')}`,
     context.topic?.title && `Learning topic: ${clip(context.topic.title, 120)}`,
     context.question && `Question I asked: ${clip(context.question, 500)}`,

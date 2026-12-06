@@ -136,6 +136,9 @@ esac
     const pc = fs.readFileSync(log, 'utf8');
     eq('选中的字建成一个工单：标题是第一句，放进项目，不指派', [JSON.parse(pr.out), /issue create --title Pin the version first\. /.test(pc), /--project 11111111/.test(pc), /--assignee/.test(pc)], [{ note: 'Created INFR-1', url: 'https://m/INFR-1' }, true, true, false]);
     eq('标题：中文句号后面没空格也能断句', /issue create --title 先固定版本。 --description/.test((fs.writeFileSync(log, ''), '') + (await go({ passage: { text: '先固定版本。然后升级。' }, context: {} }).then(() => fs.readFileSync(log, 'utf8')))), true);
+    fs.writeFileSync(log, '');
+    await go({ passage: { text: 'raw selection' }, args: { title: 'Edited title', description: 'Edited body' }, context: { page: 'http://x/p/', question: 'Q?' } });
+    eq('学习者改过的标题和描述优先，不再拼原文和回答', [/issue create --title Edited title --description-stdin/.test(fs.readFileSync(log, 'utf8')), /raw selection/.test(fs.readFileSync(log, 'utf8'))], [true, false]);
     eq('没有选中的字就不建', [(await go({ passage: { text: ' ' }, context: {} })).code, (fs.readFileSync(log, 'utf8').match(/issue create/g) || []).length], [1, 1]);
     fs.writeFileSync(log, '');
     eq('试运行不建', [JSON.parse((await go({ passage: { text: 'x' }, context: {} }, { VL_DRY_RUN: '1' })).out).dry, fs.readFileSync(log, 'utf8')], [true, '']);
@@ -178,7 +181,12 @@ esac
   fs.writeFileSync(qf, JSON.stringify({ id: 'q1', at: '2026-01-01T00:00:00Z', q: '存下来的问题', blocks: [{ t: 'text', md: '存下来的回答' }, { t: 'next', items: [{ kind: 'ask', label: 'a', q: 'q' }, item(), item({ action: 'gone' }), item({ args: { title: 'U' } })] }] }));
   fs.rmSync(out, { force: true });
   write([{ id: 'file', label: '写文件', args: { title: '' }, run: { type: 'file', path: out } }, { id: 'slow', label: '慢', run: { type: 'command', argv: [process.execPath, '-e', 'setTimeout(()=>{},700)'] } }]);
-  const srv = spawn(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'serve.mjs'), 'run'], { env: { ...process.env, VIBE_LEARNING_HOME: root, VIBE_LEARNING_PORT: String(port) }, stdio: 'ignore' });
+  // 假的 claude：把拿到的参数和提示记下来，回一份起草好的工单（真的 claude 要花额度）
+  const stubDir = path.join(root, 'stub');
+  fs.mkdirSync(stubDir);
+  const stubLog = path.join(root, 'claude.json');
+  fs.writeFileSync(path.join(stubDir, 'claude'), `#!/usr/bin/env node\nlet s='';process.stdin.on('data',d=>s+=d).on('end',()=>{require('fs').writeFileSync(${JSON.stringify(stubLog)},JSON.stringify({argv:process.argv.slice(2),prompt:s}));if(require('fs').existsSync(${JSON.stringify(path.join(root, 'stubfail'))}))return console.log(JSON.stringify({type:'result',subtype:'success',result:'sorry no json'}));console.log(JSON.stringify({type:'result',subtype:'success',result:'{"title":"Drafted T","description":"Drafted D"}'}))})\n`, { mode: 0o755 });
+  const srv = spawn(process.execPath, [path.join(path.dirname(new URL(import.meta.url).pathname), 'serve.mjs'), 'run'], { env: { ...process.env, PATH: stubDir + path.delimiter + process.env.PATH, VIBE_LEARNING_HOME: root, VIBE_LEARNING_PORT: String(port) }, stdio: 'ignore' });
   try {
     for (let i = 0; i < 50; i++) { try { await fetch(base + '/__vl'); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
     const post = (body, headers = {}) => fetch(`${base}/${slug}/api/act`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base, ...headers }, body: JSON.stringify(body) });
@@ -271,10 +279,39 @@ for(const x of p.steps.filter(x=>x.create&&!x.ticket)){if(!p.parent&&done.length
     const pr = await ps({ context: { question: '页面自己编的' }, args: { x: 1 } });
     eq('passage：动作跑了', await pr.json(), { ok: true, note: 'out.jsonl' });
     const pl = JSON.parse(fs.readFileSync(out, 'utf8').trim());
-    eq('passage：选中的字、问题、回答、页面；问题回答取自存下的问答，不取页面传的', [pl.passage, pl.args, pl.context.question, pl.context.answer, pl.context.page], [{ text: '选中的这段' }, {}, '存下来的问题', '存下来的回答', `${base}/${slug}/`]);
+    eq('passage：选中的字、问题、回答、页面；问题回答取自存下的问答，不取页面传的', [pl.passage, pl.args, pl.context.question, pl.context.answer, pl.context.page], [{ text: '选中的这段' }, { title: '', description: '' }, '存下来的问题', '存下来的回答', `${base}/${slug}/`]);
     const [p1, p2] = await Promise.all([ps({ action: 'pslow' }), new Promise((res) => setTimeout(res, 200)).then(() => ps({ action: 'pslow' }))]);
     eq('passage：同一段字同时点两下只做一遍', [p1.status, p2.status], [200, 409]);
+    // 起草、记录、标记
+    const pdraft = (body, headers) => post2('draft', { qa: 'q1', action: 'pa', passage: '选中的这段', ...body }, headers);
+    const post2 = (what, body, headers = {}) => fetch(`${base}/${slug}/api/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base, ...headers }, body: JSON.stringify(body) });
+    eq('draft：没有的问答、没登记的动作、不是 passage 的动作、没选字、别的网站', [(await pdraft({ qa: 'nope' })).status, (await pdraft({ action: 'gone' })).status, (await pdraft({ action: 'file' })).status, (await pdraft({ passage: ' ' })).status, (await pdraft({}, { Origin: 'http://evil.example' })).status], [404, 404, 404, 400, 403]);
+    const dj = await (await pdraft({})).json();
+    eq('draft：AI 起草的标题和描述', dj, { title: 'Drafted T', description: 'Drafted D' });
+    const sl = JSON.parse(fs.readFileSync(stubLog, 'utf8'));
+    eq('draft：不给工具、用快一点的模型、提示里有问题回答和选中的字，系统提示要 JSON', [sl.argv[sl.argv.indexOf('--tools') + 1], sl.argv[sl.argv.indexOf('--model') + 1], ['存下来的问题', '存下来的回答', '选中的这段'].every((x) => sl.prompt.includes(x)), /JSON object/.test(sl.argv[sl.argv.indexOf('--system-prompt') + 1])], ['', 'sonnet', true, true]);
+    fs.writeFileSync(path.join(root, 'stubfail'), '');
+    const nd = await pdraft({});
+    eq('draft：AI 没写出 JSON 就回 502 no_draft', [nd.status, (await nd.json()).error], [502, 'no_draft']);
+    fs.rmSync(path.join(root, 'stubfail'));
+    fs.writeFileSync(qf, JSON.stringify({ id: 'q1', at: '2026-01-01T00:00:00Z', q: '存下来的问题', blocks: [{ t: 'text', md: '存下来的回答' }] }));
+    fs.rmSync(path.join(root, slug, 'data', 'action-log.jsonl'), { force: true });
+    const anchor = { start: 2, end: 6, text: '下来的回' };
+    const ok1 = await (await ps({ passage: '选中的这段', args: { title: '改过的标题', description: '改过的描述', evil: 'x' }, anchor })).json();
+    const pl2 = JSON.parse(fs.readFileSync(out, 'utf8').trim().split('\n').at(-1));
+    eq('act：命令拿到学习者改过的标题和描述，别的参数不收', pl2.args, { title: '改过的标题', description: '改过的描述' });
+    const rec = JSON.parse(fs.readFileSync(qf, 'utf8')).tickets;
+    eq('act：建成了，问答里记下是哪一段建的', [rec.length, rec[0].start, rec[0].end, rec[0].text, rec[0].title, rec[0].note, typeof rec[0].at, ok1.ticket?.title], [1, 2, 6, '下来的回', '改过的标题', 'out.jsonl', 'string', '改过的标题']);
+    const logLines = fs.readFileSync(path.join(root, slug, 'data', 'action-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    eq('act：留一行记录：哪个动作、哪个问答、标题、结果', [logLines.length, logLines[0].action, logLines[0].qa, logLines[0].title, logLines[0].ok, logLines[0].note, logLines[0].passage], [1, 'pa', 'q1', '改过的标题', true, 'out.jsonl', '选中的这段']);
+    await ps({ passage: '又一段', anchor: { start: -1, end: 3, text: 'x' } });
+    eq('act：位置不对就不标，但命令照跑、记录照写', [JSON.parse(fs.readFileSync(qf, 'utf8')).tickets.length, fs.readFileSync(path.join(root, slug, 'data', 'action-log.jsonl'), 'utf8').trim().split('\n').length], [1, 2]);
+    write([{ id: 'pf', label: '坏的', for: 'passage', run: { type: 'command', argv: [process.execPath, '-e', 'console.error("nope");process.exit(2)'] } }]);
+    const bad2 = await (await ps({ action: 'pf', passage: '这段会失败', anchor })).json();
+    const lastLog = JSON.parse(fs.readFileSync(path.join(root, slug, 'data', 'action-log.jsonl'), 'utf8').trim().split('\n').at(-1));
+    eq('act：失败的不标记，记录里写失败和原因', [bad2.ok, JSON.parse(fs.readFileSync(qf, 'utf8')).tickets.length, lastLog.ok, lastLog.error], [false, 1, false, 'nope']);
     fs.writeFileSync(qf, JSON.stringify({ id: 'q1', q: '没有 blocks' }));
+    write([{ id: 'file', label: '写文件', args: { title: '' }, run: { type: 'file', path: out } }, { id: 'pa', label: '选一段', for: 'passage', run: { type: 'file', path: out } }, { id: 'pslow', label: '慢', for: 'passage', run: { type: 'command', argv: [process.execPath, '-e', 'setTimeout(()=>{},700)'] } }]);
     eq('passage：存下的问答缺 blocks 也不报 500', (await ps({})).status, 200);
     eq('passage：不同的字不互相挡', (await Promise.all([ps({ action: 'pslow', passage: 'a' }), ps({ action: 'pslow', passage: 'b' })])).map((x) => x.status), [200, 200]);
   } finally { srv.kill(); }
