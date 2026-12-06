@@ -31,7 +31,8 @@
           "VL_MULTICA_PROJECT": "Multica",
           "VL_MULTICA_LABELS": ""
         }
-      }
+      },
+      "hint": "A backlog ticket someone can pick up without reading the lesson: what to get done, why it matters, and a checkable \"Done when\" line. Keep it short."
     }
   ]
 }

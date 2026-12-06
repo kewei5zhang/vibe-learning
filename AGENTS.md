@@ -72,7 +72,7 @@
 - 「拆成几步」（`{"t":"plan",…}`，`answer-spec.md` 同名一节）：回答教的是要分几步去做的事时，AI 在「接下来」前面多写一块：目标加 3 到 6 步，每步有标题和 `check`（做到什么算完成）。页面上每步一个勾（默认都勾），按钮是登记的动作名加要建几步。点下去只告诉服务「哪个问答的第几块、勾了哪几步（下标）」；`plan` 里写的动作必须登记成 `"for": "plan"`，「接下来」里则不能用这种动作。
 - plan 动作的命令拿到 `plan: { goal, parent, steps: [{ index, title, check, create, ticket }] }`，回 `{ parent, steps: [{ index, note, url }] }`。服务把每一步的工单记在 `steps[i].ticket`、父工单记在 `plan.parent`；中途失败也记下已经建好的，重试时命令看得到 `ticket` 和 `parent`，只建剩下的。命令没报告每一个要建的步骤就算失败。`"dry": true` 什么都不记。
 - plan 动作的命令每建好一个工单就写一行到标准输出（每行是到那时为止的全部结果），最后一行为准；超时（`run.timeoutSec`，plan 默认 30 秒加每个要建的工单 15 秒）或中途失败，服务照样记下已经写出的。页面上建过工单的 plan 一直显示，没建过的只在这一页最后一个回答上显示；按钮上写明除了几步还要多建一个父工单。
-- 选一段字交给动作（`"for": "passage"`）：学习者在回答里（不含问题）选了字，工具条上每个登记成 `passage` 的动作多一个按钮。点下去先开对话框，页面 `POST api/draft { qa, action, passage }`，服务用较快的模型（sonnet、medium、不给工具、自己的 system 提示 `DRAFT_SYSTEM`）照问题、回答、选中的字和动作的 `hint` 起草 `{ title, description }`（写不出 JSON 回 502 `no_draft`，页面就用选中的字当底稿）；学习者改完点创建，页面 `POST api/act { qa, action, passage, anchor: {start,end,text}, args: { title, description } }`。服务检查动作是登记成 `passage` 的，问题、回答、页面从存下的问答里取，不信页面传的；`args` 只收 title 和 description；命令拿到 `{ action, args, context, passage: { text } }`，回 `{ note, url }`。成没成都往 `<项目>/data/action-log.jsonl` 写一行；成了（不是试运行）并且 anchor 合格，就在问答的 `tickets` 里记 `{ start, end, text, at, action, title, note, url }`，页面照它在那一段画线（`.tk`），点开工单。同一段字同一个动作在做时再点被拒（409）。AI 不知道有这种动作（`actionsNote` 不写它），「接下来」和 plan 也不能用它，反过来 passage 不能用别的。
+- 选一段字交给动作（`"for": "passage"`）：学习者在回答里（不含问题）选了字，工具条上每个登记成 `passage` 的动作多一个按钮。点下去先开对话框，页面 `POST api/draft { qa, action, passage }`，服务用较快的模型（sonnet、medium、不给工具、自己的 system 提示 `DRAFT_SYSTEM`）照问题、回答、选中的字和动作的 `hint` 起草 `{ title, description }`（写不出 JSON 回 502 `no_draft`，页面就用选中的字当底稿）；学习者改完点创建，页面 `POST api/act { qa, action, passage, anchor: {start,end,text}, args: { title, description } }`。服务检查动作是登记成 `passage` 的，问题、回答、页面从存下的问答里取，不信页面传的；`args` 只收 title 和 description；命令拿到 `{ action, args, context, passage: { text } }`，回 `{ note, url }`。成没成都往 `<项目>/data/action-log.jsonl` 写一行；成了（不是试运行）并且 anchor 合格，就在问答的 `tickets` 里记 `{ start, end, text, at, action, title, note, url }`，页面照它在那一段画线（`.tk`），点开工单；地图里它是问题下面的一个节点（`.mtk`），地图右边一栏（`#map-side`）把所有工单列成小卡：编号是工单的链接，引用的那段点一下回到原文。同一段字同一个动作在做时再点被拒（409）。AI 不知道有这种动作（`actionsNote` 不写它），「接下来」和 plan 也不能用它，反过来 passage 不能用别的。
 - 动作命令的设置（项目、标签这类）放在 `actions.json` 里这个动作的 `run.env`，不让 AI 决定：它看不到你的项目和标签，会编。
 - 登记的动作会写进回答格式；`actions.json` 改了要刷新页面才生效（页面和 AI 看到的动作清单是打开页面时定的）。
 
@@ -89,7 +89,7 @@
 
 - 学习者的问答和资料，不改不删，除非他要求。改数据前先看清 `data/qa/` 里有哪些文件、各是什么时候写的，他可能刚在页面上问过。
 - 他对回答不满意（看不懂、太简略、太白话）：先找 `answer-spec.md` 里是哪一条让回答变成这样，改它。要重画已有的回答时，先把项目的 `data/` 和 `topic.json` 复制到数据目录下的 `_backup/<日期时间>-<项目>/`，再按新格式改写 `blocks`，问题和时间不动。
-- 重画被备注引用过的回答：别的问答的 `anchor.text` 是在这个回答里选中的原文，页面靠它找位置。重画后要在新回答里挑对应的那一段，改掉 `anchor` 的 `text`、`start`、`end`，再用 `check.mjs` 确认备注还对得上。
+- 重画被备注引用过的回答：别的问答的 `anchor.text`、这个回答自己的 `marks`、`tickets` 里的 `text`，都是在这个回答里选中的原文，页面靠它找位置。重画后要在新回答里挑对应的那一段，改掉 `anchor` 的 `text`、`start`、`end`，再用 `check.mjs` 确认备注还对得上。
 
 ## 测试
 

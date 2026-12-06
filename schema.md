@@ -80,9 +80,14 @@
   ],
   "qmarks": [                          // 可选：学习者在自己的问题里标黄的地方，位置算在问题文字 q 里
     { "start": 0, "end": 4, "text": "标记的原文" }
+  ],
+  "tickets": [                         // 可选：学习者从这个回答里选了一段字、交给 passage 动作建成工单的记录，服务加的
+    { "start": 12, "end": 40, "text": "选中的原文", "at": "建好的时间", "action": "动作 id", "title": "标题", "note": "工单编号", "url": "链接，可以没有" }  // 位置同 marks；页面在那一段画线，地图右边列成小卡
   ]
 }
 ```
+
+每次交给 passage 动作（成了或没成）在 `<项目>/data/action-log.jsonl` 里追加一行 JSON：`{ at, action, qa, ok, dry, title, passage（前 300 字）, note, url 或 error }`。
 
 `blocks` 里复述页上 AI 画的图（`kind: "draw"`），学习者点了「收进思维模型」，会多一个 `"kept": "<收进来的时间>"`，首页的「思维模型」一栏就列这些图；再点一下取消，字段删掉。
 

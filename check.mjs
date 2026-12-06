@@ -568,6 +568,32 @@ const runner = `<script>
       document.getElementById('btn-map').click();
     },
     () => {
+      // 地图：建过工单的那一段是一个节点，右边有一栏工单小卡，编号是链接，点引用的那段回到原文
+      const mv = document.getElementById('mapview');
+      const side = document.getElementById('map-side');
+      const node = mv.querySelector('.mn.mtk[data-qa="zz-check"]');
+      if (!node || !/MUL-9/.test(node.textContent)) out.push({ where: '地图的工单', kind: '建过工单的那一段不在地图里（或没写工单编号）', detail: node ? node.textContent : '' });
+      if (side.hidden || !side.querySelector('.tkc')) { out.push({ where: '地图的工单', kind: '地图右边没有工单这一栏', detail: '' }); return; }
+      const lk = side.querySelector('a.tkc-id');
+      if (!lk || lk.getAttribute('href') !== 'https://board.example/MUL-9' || lk.target !== '_blank' || !/noopener/.test(lk.rel)) out.push({ where: '地图的工单', kind: '工单编号不是指向工单的链接（要新窗口、noopener）', detail: lk ? lk.outerHTML : '' });
+      if (!/Edited title/.test(side.textContent)) out.push({ where: '地图的工单', kind: '工单小卡上没有标题', detail: '' });
+      const r = side.getBoundingClientRect();
+      const sc0 = document.getElementById('map-scroll').getBoundingClientRect();
+      if (innerWidth > 760 && (r.left < sc0.right - 1 || r.right > innerWidth + 1)) out.push({ where: '地图的工单', kind: '工单这一栏没在地图右边、或超出窗口', detail: Math.round(r.left) + '–' + Math.round(r.right) + ' / 地图到 ' + Math.round(sc0.right) });
+      const q = side.querySelector('.tkc-q');
+      if (!q) { out.push({ where: '地图的工单', kind: '小卡上没有引用的那段', detail: '' }); return; }
+      q.click();
+    },
+    () => {
+      if (!document.getElementById('mapview').hidden) out.push({ where: '地图的工单', kind: '点了小卡上的引用，地图没关', detail: '' });
+      const f = document.querySelector('#main .flash');
+      if (!f || !(f.matches('.tk') || f.querySelector('.tk'))) out.push({ where: '地图的工单', kind: '点了小卡上的引用，没跳到那段原文', detail: '' });
+      // 这次跳转多记了一步，退回来，后面「返回」的检查才对得上
+      const bk = document.getElementById('btn-back');
+      if (bk && !bk.disabled) bk.click();
+    },
+    () => { document.getElementById('btn-map').click(); },
+    () => {
       const mv = document.getElementById('mapview');
       if (!mv.querySelector('.mn.mmark[data-qa="zz-check"][data-in="q"]')) out.push({ where: '地图', kind: '问题里的标记不在地图里', detail: '' });
       // 按住右键拖动：导图跟着鼠标挪，不出右键菜单。先把可见区域缩小，保证图比它大、挪得动
