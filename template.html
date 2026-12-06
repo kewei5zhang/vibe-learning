@@ -700,6 +700,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     prompt_too_large: i18n('这次带的材料太长了。换个更具体的问题试试。'),
     network: i18n('连不上 Claude。先看看终端里的 Claude Code 能不能用；上网要开代理的话，打开代理再问一次。'),
     upstream_error: i18n('连接中断了。再问一次试试。'),
+    stalled: i18n('连接断了：很久没有收到任何回应，这次提问没有得到回答。你的问题还留在输入框里，再发送一次就行。'),
+    timeout: i18n('这次回答花的时间太长，服务把它停掉了。换个更具体的问题，或者再问一次。'),
   };
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1273,7 +1275,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         else if (!$('ask-input').value) { $('ask-input').value = question; autosize(); }
         renderStream();
       }
-      if (code !== 'cancelled') toast(ERR[code] || ERR.upstream_error);
+      if (code !== 'cancelled') toast(ERR[code] || ERR.upstream_error, code === 'stalled' || code === 'timeout' ? 15000 : 0);
     } finally {
       clearInterval(tick);
       if (S.pending === p) S.pending = null;
@@ -2807,10 +2809,19 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       let text = '';
       let end = null;
       let r;
+      // 看门狗：一段时间一点动静都没有（服务每 15 秒会发一行 ping，查资料时也会发状态），就当连接断了，别一直数秒
+      let STALL_MS = 60000; // 服务第一行 ping 会告诉页面它的 ping 间隔，之后按那个的 4 倍等
+      const ac = new AbortController();
+      let stalled = false;
+      let dog = 0;
+      const feed = () => { clearTimeout(dog); dog = setTimeout(() => { stalled = true; ac.abort(); }, STALL_MS); };
+      if (opts.signal) { if (opts.signal.aborted) ac.abort(); else opts.signal.addEventListener('abort', () => ac.abort(), { once: true }); }
+      const why = (other) => (stalled ? 'stalled' : aborted() ? 'cancelled' : other);
+      feed();
       try {
-        r = await fetch('api/ask', Object.assign(body('POST', { turns }), { signal: opts.signal }));
-      } catch { throw fail(aborted() ? 'cancelled' : 'service_down', { text }); }
-      if (!r.ok || !r.body) throw fail('upstream_error', { text });
+        r = await fetch('api/ask', Object.assign(body('POST', { turns }), { signal: ac.signal }));
+      } catch { clearTimeout(dog); throw fail(why('service_down'), { text }); }
+      if (!r.ok || !r.body) { clearTimeout(dog); throw fail('upstream_error', { text }); }
       const reader = r.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
@@ -2825,6 +2836,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
             buf = buf.slice(i + 1);
             let m;
             try { m = JSON.parse(line); } catch { continue; }
+            if (m.ping) { if (m.stall >= 100 && m.stall <= 600000) STALL_MS = m.stall; continue; }
             if (typeof m.delta === 'string') {
               text += m.delta;
               if (opts.onText) opts.onText({ text, delta: m.delta });
@@ -2833,8 +2845,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
               if (opts.onStatus) opts.onStatus(m.status, !!m.reset);
             } else end = m;
           }
+          feed(); // 收到了东西：重新计时（按服务告诉的时间）
         }
-      } catch { throw fail(aborted() ? 'cancelled' : 'upstream_error', { text }); }
+      } catch { clearTimeout(dog); throw fail(why('upstream_error'), { text }); }
+      clearTimeout(dog);
       if (!end) throw fail('upstream_error', { text });
       if (end.error) throw fail(end.error, { text: end.text || text, message: end.message });
       return { text: end.text || text };
