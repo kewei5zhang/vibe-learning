@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "id": "tickets",
+      "label": "Create tickets in Multica",
+      "for": "plan",
+      "hint": "The answer teaches something that takes several separate steps to put into practice, not a concept to understand: propose 3 to 6 ordered steps",
+      "run": {
+        "type": "command",
+        "argv": [
+          "node",
+          "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-plan.mjs"
+        ],
+        "env": {
+          "VL_MULTICA_PROJECT": "Multica",
+          "VL_MULTICA_LABELS": "",
+          "VL_MULTICA_ISSUE_URL": "https://YOUR-MULTICA-HOST/YOUR-WORKSPACE/issues/{id}"
+        }
+      },
+      "sync": {
+        "type": "command",
+        "argv": [
+          "node",
+          "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-sync.mjs"
+        ]
+      }
+    },
+    {
+      "id": "ticket-from-selection",
+      "label": "Make a ticket",
+      "for": "passage",
+      "run": {
+        "type": "command",
+        "argv": [
+          "node",
+          "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-passage.mjs"
+        ],
+        "env": {
+          "VL_MULTICA_PROJECT": "Multica",
+          "VL_MULTICA_LABELS": "",
+          "VL_MULTICA_ISSUE_URL": "https://YOUR-MULTICA-HOST/YOUR-WORKSPACE/issues/{id}"
+        }
+      },
+      "hint": "A backlog ticket someone can pick up without reading the lesson: what to get done, why it matters, and a checkable \"Done when\" line. Keep it short.",
+      "sync": {
+        "type": "command",
+        "argv": [
+          "node",
+          "/ABSOLUTE/PATH/TO/vibe-learning/examples/multica-sync.mjs"
+        ]
+      }
+    }
+  ]
+}

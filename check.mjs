@@ -24,7 +24,9 @@ if (lint.errors.length) {
 }
 // 页面从本机服务的 /_vendor/ 取开源库；这里用 file:// 打开，换成 vendor/ 的文件地址
 // 语言用环境变量 VIBE_LEARNING_LANG 指定（默认中文）：两种语言各跑一遍
-const pageHtml = renderTopic(dir, loadLocale(normalizeLang(process.env.VIBE_LEARNING_LANG) || DEFAULT_LANG)).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
+// 登记了一个动作，好检查「接下来」里的动作按钮
+const ACTIONS = [{ id: 'record', label: '记下来', hint: '', for: 'item', args: { title: '', note: '' } }, { id: 'tickets', label: '建成工单', hint: '', for: 'plan', args: {} }, { id: 'sel', label: '选段建工单', hint: '', for: 'passage', sync: true, args: {} }];
+const pageHtml = renderTopic(dir, loadLocale(normalizeLang(process.env.VIBE_LEARNING_LANG) || DEFAULT_LANG), ACTIONS).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
 const chrome = process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -68,12 +70,14 @@ const fixture = {
     { t: 'view', kind: 'steps', title: '边讲边画', alt: '三页，话在图里', steps: [{ say: '第一页的话' }, { say: '第二页的话' }, { say: '第三页的话' }], svg: '<svg viewBox="0 0 600 120"><g data-say="1"><text x="20" y="30">第一页的话</text></g><g data-step="2"><rect x="300" y="40" width="120" height="30" rx="6" style="fill:var(--accent-soft)"/></g><g data-say="2"><text x="20" y="60">第二页的话</text></g><g data-say="3"><text x="20" y="90">第三页的话</text></g></svg>' },
     { t: 'img', items: [{ src: 'media/样例.jpg', caption: '一张截图的说明，长一点看看换行' }, { src: 'media/样例二.jpg', caption: '第二张' }] },
     { t: 'fold', kind: 'quiz', title: 'Q1　一道自测题，题目比较长，看看折起来的时候怎么换行', md: '答案。' },
+    { t: 'plan', action: 'tickets', goal: '把检查样例跑通', steps: [{ title: '第一步', check: '一句能检查的话' }, { title: '第二步', check: '再一句' }, { title: '第三步，已经建过', check: '', ticket: { at: '9999-01-01T00:00:00Z', note: 'T-3', url: 'https://board.example/T-3' } }] },
+    { t: 'next', items: [{ kind: 'ask', label: '接着问：为什么要先说结论', q: '为什么要先说结论？' }, { kind: 'ask', label: '换个情况会怎样' , q: '换个情况会怎样？' }, { kind: 'action', label: '记到我的看板', action: 'record', args: { title: '样例', note: '一句话' + '很长'.repeat(120) + '尾巴' } }] },
   ],
 };
 // 两条备注：一条从样例回答的开头长出来、里面追问过一次；另一条是备注的备注
 const notes = [
   { id: 'zz-n1', at: '9999-01-02T00:00:00Z', q: '备注里的第一个问题，问得比较长一点看看卡片里怎么换行', thread: 'zz-t1', anchor: { qa: 'zz-check', start: 0, end: 5, text: '一句话回答' },
-    blocks: [{ t: 'text', md: '备注卡片里的回答，一两句。' }, { t: 'view', kind: 'compare', items: [{ name: '方案一' }, { name: '方案二' }], rows: [{ aspect: '改了什么', values: ['一个网址', '两个端口'] }] }] },
+    blocks: [{ t: 'text', md: '备注卡片里的回答，一两句。' }, { t: 'view', kind: 'compare', items: [{ name: '方案一' }, { name: '方案二' }], rows: [{ aspect: '改了什么', values: ['一个网址', '两个端口'] }] }, { t: 'next', items: [{ kind: 'ask', label: '备注里不该出现', q: '？' }] }] },
   { id: 'zz-n2', at: '9999-01-03T00:00:00Z', q: '在备注里追问', thread: 'zz-t1', blocks: [{ t: 'text', md: '追问的回答。' }, { t: 'view', kind: 'flow', actors: [{ id: 'a', name: '浏览器' }, { id: 'b', name: '家里的路由器' }], steps: [{ title: '交给路由器', from: 'a', to: 'b' }, { title: '查路由表', at: 'b' }] },
     { t: 'view', kind: 'steps', title: '卡片里边讲边画', alt: '两页，话在图里', steps: [{ say: '卡片第一页' }, { say: '卡片第二页' }], svg: '<svg viewBox="0 0 300 80"><g data-say="1"><text x="10" y="30">卡片第一页</text></g><g data-say="2"><text x="10" y="60">卡片第二页</text></g></svg>' }] },
   { id: 'zz-n3', at: '9999-01-04T00:00:00Z', q: '备注的备注', thread: 'zz-t2', anchor: { qa: 'zz-n1', start: 0, end: 4, text: '备注卡片' }, blocks: [{ t: 'text', md: '更深一层。' }] },
@@ -85,7 +89,9 @@ const retells = [
     blocks: [{ t: 'text', md: '讲对了一半。' }, { t: 'view', kind: 'draw', title: '你讲的模型', alt: '一个框', svg: tinySvg('你讲的') }, { t: 'view', kind: 'draw', title: '改过来的模型', alt: '一个框', svg: tinySvg('改过来的'), kept: '9999-01-05T00:00:01Z' }] },
   { id: 'zz-r2', at: '9999-01-06T00:00:00Z', q: '为什么要先说结论？', thread: 'zz-rt', blocks: [{ t: 'text', md: '复述页里的追问。' }] },
 ];
-const qas = col('qa').concat([fixture], notes, retells);
+// 主页上排在样例前面的两个老回答，都带着拆成几步：一个已经建过工单（要一直留着），一个没建过（不是最后一个回答就不显示）
+const oldPlan = (id, at, ticket, parent) => ({ id, at, q: '（排版检查用的老回答 ' + id + '）', blocks: [{ t: 'text', md: '老回答。' }, { t: 'plan', action: 'tickets', goal: '老计划 ' + id, ...(parent ? { parent: 'OLD-0' } : {}), steps: [{ title: '一步', check: '检查', ...(ticket ? { ticket: { at: '9999-01-01T00:00:00Z', note: 'OLD-1', url: '' } } : {}) }, { title: '再一步' }] }, { t: 'next', items: [{ kind: 'ask', label: '老的接着问', q: '？' }] }] });
+const qas = col('qa').concat([oldPlan('zz-old1', '9998-12-30T00:00:00Z', true), oldPlan('zz-old2', '9998-12-31T00:00:00Z', false), oldPlan('zz-old3', '9998-12-31T12:00:00Z', false, true)], [fixture], notes, retells);
 const DATA = { qa: qas };
 const KINDS = ['draw', 'steps', 'tree', 'web', 'flow', 'compare', 'cause', 'analogy', 'layers', 'instance', 'timeline', 'scale', 'formula'];
 
@@ -203,6 +209,66 @@ const runner = `<script>
   };
   const steps = [
     () => checkStream(),
+    () => {
+      // 拆成几步：每步一个勾（默认都勾），建过的显示编号且不能勾；按钮上是登记的名字和要建几步；取消一个勾、点按钮，只把还勾着的发给服务
+      const pl = document.querySelector('#main .qa[data-qa="zz-check"] .plan');
+      if (!pl) { out.push({ where: '拆成几步', kind: '没画出来', detail: '' }); return; }
+      const boxes = pl.querySelectorAll('input[data-plpick]');
+      const go = pl.querySelector('[data-plgo]');
+      if (boxes.length !== 3 || !boxes[2].disabled || !boxes[2].checked || !/T-3/.test(pl.textContent)) out.push({ where: '拆成几步', kind: '三步的勾不对（第三步已经建过，应该勾着、不能改、带编号）', detail: pl.textContent.slice(0, 80) });
+      if (!go || !/建成工单/.test(go.textContent) || !/2/.test(go.textContent) || !/父工单|parent/.test(go.textContent)) out.push({ where: '拆成几步', kind: '按钮应该写登记的名字、要建几步（2），和还要多建一个父工单', detail: go ? go.textContent : '' });
+      if (document.querySelector('#rail .card .plan')) out.push({ where: '拆成几步', kind: '侧栏的备注卡片里不该有拆成几步', detail: '' });
+      if (!document.querySelector('#main .qa[data-qa="zz-old1"] .plan') || !/OLD-1/.test(document.querySelector('#main .qa[data-qa="zz-old1"] .plan').textContent)) out.push({ where: '拆成几步', kind: '建过工单的拆成几步，不是最后一个回答也要留着', detail: '' });
+      if (!document.querySelector('#main .qa[data-qa="zz-old3"] .plan')) out.push({ where: '拆成几步', kind: '只建了父工单、还没建任何一步的 plan，不是最后一个回答也要留着', detail: '' });
+      if (document.querySelector('#main .qa[data-qa="zz-old2"] .plan, #main .qa[data-qa="zz-old1"] .next, #main .qa[data-qa="zz-old2"] .next')) out.push({ where: '拆成几步', kind: '没建过工单的老 plan、老回答的接下来，不该显示', detail: '' });
+      // AI 写的 plan 要先洗：动作没登记成 plan 用的丢掉整块，少于两步丢掉，最多八步
+      const L = window.__VL_CLEAN_PLAN;
+      const two = [{ title: 'a' }, { title: 'b' }];
+      if (L({ action: 'record', goal: 'g', steps: two }) || L({ action: 'nope', goal: 'g', steps: two }) || L({ action: 'tickets', goal: 'g', steps: [{ title: 'a' }] }) || L({ action: 'tickets', steps: two })) out.push({ where: '拆成几步', kind: '洗 plan：没登记成 plan 用的动作、不到两步、没有 goal，应该整块丢掉', detail: '' });
+      const c = L({ action: 'tickets', goal: 'g', steps: Array.from({ length: 12 }, (_, i) => ({ title: 't' + i, check: 'c', evil: 'x' })) });
+      if (!c || c.steps.length !== 8 || 'evil' in c.steps[0]) out.push({ where: '拆成几步', kind: '洗 plan：最多八步、只留标题和 check', detail: JSON.stringify(c) });
+      if (window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'tickets' }] })) out.push({ where: '拆成几步', kind: '「接下来」里不该能用 plan 用的动作', detail: '' });
+      window.__VL_PLANREQ = null;
+      window.fetch = async (u, init) => { window.__VL_PLANREQ = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, parent: 'T-1', note: 'x', steps: [{ index: 1, note: 'T-2', url: 'https://board.example/T-2' }] }) }; };
+      boxes[0].click();
+      document.querySelector('#main .qa[data-qa="zz-check"] [data-plgo]').click();
+    },
+    () => {
+      const pl = document.querySelector('#main .qa[data-qa="zz-check"] .plan');
+      const r = window.__VL_PLANREQ;
+      if (!r || r.u !== 'api/act' || r.body.qa !== 'zz-check' || JSON.stringify(r.body.steps) !== '[1]' || Object.keys(r.body).length !== 3) out.push({ where: '拆成几步', kind: '取消第一个勾后点按钮，只该把还勾着的那一步（下标 1）交给服务', detail: JSON.stringify(r) });
+      if (!pl || !/T-1/.test(pl.textContent) || !pl.querySelector('a[href="https://board.example/T-2"]')) out.push({ where: '拆成几步', kind: '建完以后，没显示父工单编号、第二步的编号和链接', detail: pl ? pl.textContent.slice(0, 120) : '' });
+      const boxes = pl ? pl.querySelectorAll('input[data-plpick]') : [];
+      if (boxes.length !== 3 || !boxes[1].disabled) out.push({ where: '拆成几步', kind: '建过的那一步不该还能勾', detail: '' });
+      const go = pl && pl.querySelector('[data-plgo]');
+      if (!go || !/0/.test(go.textContent) || /父工单|parent/.test(go.textContent) || !go.disabled) out.push({ where: '拆成几步', kind: '父工单建好、只剩没勾的一步时，按钮应该是 0 步、不再说父工单、点不了', detail: go ? go.textContent : '' });
+    },
+    () => {
+      // 接下来：最后一个回答后面一排按钮，第一个是推荐的；动作按钮点了去找服务，成功了就变成「做过了」并带上结果的链接
+      const nx = document.querySelectorAll('#main .qa[data-qa="zz-check"] .next .nx');
+      if (nx.length !== 3 || nx[0].className.indexOf('main') < 0 || !nx[2].classList.contains('act')) { out.push({ where: '接下来', kind: '没画出三个按钮（第一个推荐、最后一个是动作）', detail: String(nx.length) }); return; }
+      if (document.querySelectorAll('#main .next').length !== 1) out.push({ where: '接下来', kind: '只该有最后一个回答带按钮', detail: String(document.querySelectorAll('#main .next').length) });
+      // AI 写的 next 要先洗：没登记的动作丢掉，参数只留声明过的，最多三项，ask 没有 q 的丢掉
+      const c = window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'rm-rf' }, { kind: 'ask', label: 'a' }, { kind: 'action', label: 'ok', action: 'record', args: { title: 't', evil: 'x' } }, { kind: 'ask', label: 'b', q: 'q' }, { kind: 'ask', label: 'c', q: 'q' }, { kind: 'ask', label: 'd', q: 'q' }] });
+      if (!c || c.items.length !== 3 || c.items.some((it) => it.action === 'rm-rf') || 'evil' in c.items[0].args || c.items[0].args.note !== '') out.push({ where: '接下来', kind: '洗 next：没登记的动作、多余的参数或第四项没被去掉', detail: JSON.stringify(c) });
+      if (window.__VL_CLEAN_NEXT({ t: 'next', items: [{ kind: 'action', label: 'x', action: 'rm-rf' }] })) out.push({ where: '接下来', kind: '只剩没登记的动作时，这一块应该整个丢掉', detail: '' });
+      // 点之前就看得到要交给动作的参数；侧栏的备注卡片里不放 next
+      if (!/样例/.test(nx[2].textContent) || !/一句话/.test(nx[2].textContent)) out.push({ where: '接下来', kind: '动作按钮上没显示要交给动作的参数', detail: nx[2].textContent });
+      if (!/尾巴/.test(nx[2].textContent)) out.push({ where: '接下来', kind: '很长的参数只显示了一截，没显示的那部分照样会发出去', detail: '' });
+      if (!/record/.test(nx[2].textContent) || !/记下来/.test(nx[2].textContent)) out.push({ where: '接下来', kind: '动作按钮上没显示真正会运行的登记动作（id 和登记的名字）', detail: nx[2].textContent.slice(0, 60) });
+      if (document.querySelector('#rail .card .next')) out.push({ where: '接下来', kind: '侧栏的备注卡片里不该有接下来', detail: '' });
+      window.__VL_NX = nx[2].dataset.nx;
+      window.fetch = async (u, init) => { window.__VL_ACT = { u, body: JSON.parse(init.body) }; return { ok: true, json: async () => ({ ok: true, note: 'MUL-1', url: 'https://multica.example/MUL-1' }) }; };
+      nx[2].click();
+    },
+    () => {
+      const b = document.querySelector('#main .qa[data-qa="zz-check"] .next .nx.act');
+      const a = window.__VL_ACT;
+      const [wq, wb, wi] = String(window.__VL_NX).split(':');
+      if (!a || a.u !== 'api/act' || a.body.qa !== wq || a.body.block !== +wb || a.body.item !== +wi || Object.keys(a.body).length !== 3) out.push({ where: '接下来', kind: '点动作按钮，只该告诉服务是哪个问答的第几块的第几项', detail: JSON.stringify(a) });
+      if (!b || !b.classList.contains('done') || !b.disabled || !b.querySelector('a[href="https://multica.example/MUL-1"]')) out.push({ where: '接下来', kind: '动作做完以后，按钮没变成做过了、没带结果的链接', detail: b ? b.outerHTML.slice(0, 160) : '' });
+      if (document.querySelector('#main .next-h').textContent !== i18n('接下来')) out.push({ where: '接下来', kind: '标题不对', detail: '' });
+    },
     () => {
       // 一张图分几页亮出来：只有一张图；第一页只有底子，翻一页多一样，只在第 2 页的那圈到第 3 页藏起来；最后停在第 2 页，看重画后还在不在
       const st = layer();
@@ -446,17 +512,220 @@ const runner = `<script>
       const n = sample().querySelectorAll('mark.hl').length;
       un.click();
       if (sample().querySelectorAll('mark.hl').length >= n) out.push({ where: '标记', kind: '点「取消标记」没取消', detail: '' });
+      selectText(sample().querySelector('.a-text'), 0, 5);
+    },
+    () => {
+      // 选一段回答，工具条上有登记的 passage 动作；点了只说哪个问答、哪个动作、哪段字
+      const bar = document.getElementById('selbar');
+      const btn = !bar.hidden && bar.querySelector('[data-sb="act"][data-act="sel"]');
+      if (!btn) { out.push({ where: '选段动作', kind: '选中回答里的字后，工具条上没有登记的 passage 动作', detail: '' }); return; }
+      if (btn.textContent !== '选段建工单') out.push({ where: '选段动作', kind: '按钮上不是登记的名字', detail: btn.textContent });
+      if (bar.querySelector('[data-act="record"], [data-act="tickets"]')) out.push({ where: '选段动作', kind: '工具条上不该有「接下来」或 plan 的动作', detail: '' });
+      window.__VL_WANT = getSelection().toString().trim();
+      window.__VL_FETCH = window.fetch;
+      window.__VL_CALLS = [];
+      window.fetch = async (u, init) => {
+        const body = JSON.parse(init.body);
+        window.__VL_CALLS.push({ u, body });
+        if (u === 'api/draft') return { ok: true, json: async () => ({ title: 'Drafted title', description: 'Drafted body' }) };
+        return { ok: true, json: async () => ({ ok: true, note: 'MUL-9', url: 'https://board.example/MUL-9', ticket: { ...body.anchor, at: '2026-01-01T00:00:00Z', action: body.action, title: body.args.title, note: 'MUL-9', url: 'https://board.example/MUL-9' } }) };
+      };
+      btn.click();
+    },
+    () => {
+      // 点了按钮：先开对话框，AI 起草的标题和描述放进去，学习者能改；发给起草的只有 qa、action、passage
+      const d = window.__VL_CALLS[0];
+      if (!d || d.u !== 'api/draft' || Object.keys(d.body).sort().join() !== 'action,passage,qa' || d.body.passage !== window.__VL_WANT) { out.push({ where: '选段动作', kind: '点了以后没去让 AI 起草，或发的内容不对', detail: JSON.stringify(d) }); window.fetch = window.__VL_FETCH; return; }
+      const t = document.getElementById('tk-title');
+      const dsc = document.getElementById('tk-desc');
+      if (document.getElementById('modal').hidden || !t || !dsc) { out.push({ where: '选段动作', kind: '点了以后没开出可以改标题和描述的对话框', detail: '' }); window.fetch = window.__VL_FETCH; return; }
+      if (t.value !== 'Drafted title' || dsc.value !== 'Drafted body') out.push({ where: '选段动作', kind: 'AI 起草好的标题和描述没放进对话框', detail: t.value + ' | ' + dsc.value });
+      if (!document.querySelector('#tk-st').textContent) out.push({ where: '选段动作', kind: '对话框里没有说明这是 AI 起草的', detail: '' });
+      t.value = 'Edited title';
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('tk-go').click();
+    },
+    () => {
+      // 创建：发给服务的只有 qa、action、选中的字、位置、改过的标题和描述；建成了对话框关上，建过的那一段画上线
+      const c = window.__VL_CALLS[1];
+      window.fetch = window.__VL_FETCH;
+      const b = c && c.body;
+      if (!b || c.u !== 'api/act' || Object.keys(b).sort().join() !== 'action,anchor,args,passage,qa' || b.action !== 'sel' || b.qa !== 'zz-check' || b.passage !== window.__VL_WANT || b.args.title !== 'Edited title' || b.args.description !== 'Drafted body' || !(b.anchor.end > b.anchor.start)) out.push({ where: '选段动作', kind: '创建时发给服务的内容不对（要 qa、action、passage、anchor、改过的 args）', detail: JSON.stringify(c) });
+      if (!document.getElementById('modal').hidden) out.push({ where: '选段动作', kind: '建成了对话框没关', detail: '' });
+      const mk = sample().querySelector('mark.tk, tspan.tk');
+      if (!mk) out.push({ where: '选段动作', kind: '建过工单的那一段没画标记', detail: '' });
+      else if (!/MUL-9/.test(mk.getAttribute('title') || '')) out.push({ where: '选段动作', kind: '标记上没写工单编号', detail: mk.getAttribute('title') });
+      // 右边灰色栏里有工单小卡（像 Notion 的评论）：编号是链接、对齐那一段、点小卡闪那一段、点那道线闪小卡
+      const tcard = document.querySelector('#rail .tcard[data-tqa="zz-check"]');
+      if (!tcard) out.push({ where: '工单小卡', kind: '右边灰色栏里没有工单小卡', detail: '' });
+      else {
+        const a = tcard.querySelector('a.tc-id');
+        if (!a || a.getAttribute('href') !== 'https://board.example/MUL-9' || a.target !== '_blank') out.push({ where: '工单小卡', kind: '小卡上的编号不是指向工单的链接', detail: a ? a.outerHTML : '' });
+        if (!/Edited title/.test(tcard.textContent)) out.push({ where: '工单小卡', kind: '小卡上没有标题', detail: '' });
+        if (mk && wide()) {
+          // 对齐那一段；上面已经有别的卡片压着这个位置时，紧接在它下面（和备注卡片一样往下排）
+          const tr = tcard.getBoundingClientRect();
+          const above = [...document.querySelectorAll('#rail .card')].filter((c) => c !== tcard && c.getBoundingClientRect().top < tr.top).map((c) => c.getBoundingClientRect().bottom);
+          const prev = above.length ? Math.max(...above) : -Infinity;
+          const mt = mk.getBoundingClientRect().top;
+          const ok = prev > mt - 8 ? tr.top - prev >= 0 && tr.top - prev < 40 : Math.abs(tr.top - mt) < 60;
+          if (!ok) out.push({ where: '工单小卡', kind: '小卡没对齐建过工单的那一段（或没紧接在上一张卡片下面）', detail: Math.round(tr.top) + ' vs 那一段 ' + Math.round(mt) + '，上一张卡片底 ' + Math.round(prev) });
+        }
+        if (cardsOverlap()) out.push({ where: '工单小卡', kind: '工单小卡和别的卡片叠在一起', detail: '' });
+        // 鼠标放到小卡上：那一段亮起来；放到那一段上：小卡亮起来；移开都灭
+        tcard.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        if (!mk || !mk.classList.contains('hot')) out.push({ where: '工单小卡', kind: '鼠标放到小卡上，原文里那一段没亮起来', detail: '' });
+        tcard.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+        if (mk && (mk.classList.contains('hot') || tcard.classList.contains('hot'))) out.push({ where: '工单小卡', kind: '鼠标移开了，高亮没灭', detail: '' });
+        if (mk) mk.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        if (!tcard.classList.contains('hot')) out.push({ where: '工单小卡', kind: '鼠标放到那一段上，右边的小卡没亮起来', detail: '' });
+        if (mk) mk.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+        tcard.click();
+        if (!mk || !mk.classList.contains('flash')) out.push({ where: '工单小卡', kind: '点小卡没闪出那一段话', detail: '' });
+        mk && mk.classList.remove('flash');
+        mk && mk.click();
+        if (!tcard.classList.contains('flash')) out.push({ where: '工单小卡', kind: '点那道线，右边的小卡没闪', detail: '' });
+      }
+      selectText(sample().querySelector('.a-text'), 6, 12);
+    },
+    () => {
+      // 评论：选一段话 -> 「评论」-> 右边灰色栏出输入框 -> 回车保存；能编辑、关闭、重新打开、删除（点两下）
+      const bar = document.getElementById('selbar');
+      const cb = !bar.hidden && bar.querySelector('[data-sb="comment"]');
+      if (!cb) { out.push({ where: '评论', kind: '选中回答里的字后，工具条上没有「评论」', detail: 'hidden=' + bar.hidden + ' html=' + bar.innerHTML.slice(0, 160) + ' sel=' + getSelection().toString().slice(0, 40) }); return; }
+      cb.click();
+      const input = document.getElementById('cm-input');
+      if (!input || document.activeElement !== input) { out.push({ where: '评论', kind: '点「评论」后右边没出输入框、或输入框没聚焦', detail: '' }); return; }
+      const card = () => document.querySelector('#rail .ccard[data-cqa="zz-check"]:not([data-ci="draft"])');
+      const type = (v) => { const el = document.getElementById('cm-input'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); return el; };
+      const enter = (el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      // 空的不存；Esc 不写了
+      type('   ');
+      enter(document.getElementById('cm-input'));
+      if (card() || document.getElementById('cm-input')) out.push({ where: '评论', kind: '空评论不该存下来', detail: '' });
+      return;
+    },
+    () => {
+      // 上一步空评论收掉了；再选一次，这回写真的
+      selectText(sample().querySelector('.a-text'), 6, 12);
+    },
+    () => {
+      const bar = document.getElementById('selbar');
+      const cb = !bar.hidden && bar.querySelector('[data-sb="comment"]');
+      if (!cb) { out.push({ where: '评论', kind: '再选一次没出「评论」', detail: '' }); return; }
+      cb.click();
+      const type = (v) => { const el = document.getElementById('cm-input'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); return el; };
+      const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const card = () => document.querySelector('#rail .ccard[data-cqa="zz-check"]:not([data-ci="draft"])');
+      const btn = (a) => card() && card().querySelector('[data-cact="' + a + '"]');
+      const pa = () => document.querySelector('#main .cmt:not([data-i="draft"])');
+      if (!document.querySelector('#main .cmt[data-i="draft"]')) out.push({ where: '评论', kind: '还没写完的评论，原文里那一段没有标出来', detail: '' });
+      key(type('My comment'), 'Enter');
+      if (!card() || !/My comment/.test(card().textContent) || document.getElementById('cm-input')) { out.push({ where: '评论', kind: '回车后评论没存成一张卡片', detail: '' }); return; }
+      if (!pa()) out.push({ where: '评论', kind: '存下的评论，原文里那一段没画线', detail: '' });
+      // 鼠标放到评论卡上，那一段亮；移开灭
+      card().dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      if (!pa() || !pa().classList.contains('hot')) out.push({ where: '评论', kind: '鼠标放到评论上，原文那一段没亮', detail: '' });
+      card().dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+      if (pa() && pa().classList.contains('hot')) out.push({ where: '评论', kind: '鼠标移开了，评论的高亮没灭', detail: '' });
+      // 编辑
+      btn('edit').click();
+      const el = document.getElementById('cm-input');
+      if (!el || el.value !== 'My comment') { out.push({ where: '评论', kind: '点「编辑」后输入框里不是原来的话', detail: el ? el.value : '' }); return; }
+      key(type('Edited comment'), 'Enter');
+      if (!card() || !/Edited comment/.test(card().textContent)) out.push({ where: '评论', kind: '编辑后没存下新的话', detail: '' });
+      // 关闭：卡片和线都收起来，底下出「看已关闭的」；点开能看到、能重新打开
+      btn('close').click();
+      if (card() || pa()) out.push({ where: '评论', kind: '关闭后，评论的卡片或画线还在', detail: '' });
+      const tg = document.querySelector('#rail .cl-toggle [data-cshow]');
+      if (!tg || !/1/.test(tg.textContent)) { out.push({ where: '评论', kind: '关闭后，页面底下没有「看已关闭的（1）」', detail: tg ? tg.textContent : '' }); return; }
+      tg.click();
+      if (!card() || !card().classList.contains('closed') || !btn('reopen')) { out.push({ where: '评论', kind: '点「看已关闭的」后，关掉的评论没出来', detail: '' }); return; }
+      btn('reopen').click();
+      if (!card() || card().classList.contains('closed')) out.push({ where: '评论', kind: '重新打开后，评论还是关闭的样子', detail: '' });
+      document.querySelector('#rail .cl-toggle [data-cshow]') && document.querySelector('#rail .cl-toggle [data-cshow]').click();
+      // 删除：先弹出确认卡，点「确定删除」才删
+      btn('del').click();
+      if (!card()) out.push({ where: '评论', kind: '删除点一下就删了，应该先弹出确认卡', detail: '' });
+      if (!document.getElementById('cf-yes')) { out.push({ where: '评论', kind: '点删除没弹出确认卡', detail: '' }); return; }
+      document.getElementById('cf-yes').click();
+      if (card() || pa()) out.push({ where: '评论', kind: '确认删除后，评论的卡片或画线还在', detail: '' });
       selectText(question(), 6, 9);
     },
     () => {
       const bar = document.getElementById('selbar');
       if (bar.hidden) { out.push({ where: '标记', kind: '在问题里选中文字后没出工具条', detail: '' }); return; }
       if (bar.querySelector('[data-sb="note"]')) out.push({ where: '标记', kind: '问题里的工具条不该有「问 Claude」', detail: '' });
+      if (bar.querySelector('[data-sb="act"]')) out.push({ where: '标记', kind: '问题里的工具条不该有 passage 动作', detail: '' });
       const n = question().querySelectorAll('mark.hl').length;
       bar.querySelector('[data-sb="mark"]').click();
       if (question().querySelectorAll('mark.hl').length <= n) out.push({ where: '标记', kind: '在问题里点「标记」没标上', detail: '' });
       document.getElementById('btn-map').click();
     },
+    () => {
+      // 地图：建过工单的那一段是一个节点，右边有一栏工单小卡，编号是链接，点引用的那段回到原文
+      const mv = document.getElementById('mapview');
+      const side = document.getElementById('map-side');
+      const node = mv.querySelector('.mn.mtk[data-qa="zz-check"]');
+      if (!node || !/MUL-9/.test(node.textContent)) out.push({ where: '地图的工单', kind: '建过工单的那一段不在地图里（或没写工单编号）', detail: node ? node.textContent : '' });
+      if (side.hidden || !side.querySelector('.tkc')) { out.push({ where: '地图的工单', kind: '地图右边没有工单这一栏', detail: '' }); return; }
+      const lk = side.querySelector('a.tkc-id');
+      if (!lk || lk.getAttribute('href') !== 'https://board.example/MUL-9' || lk.target !== '_blank' || !/noopener/.test(lk.rel)) out.push({ where: '地图的工单', kind: '工单编号不是指向工单的链接（要新窗口、noopener）', detail: lk ? lk.outerHTML : '' });
+      if (!/Edited title/.test(side.textContent)) out.push({ where: '地图的工单', kind: '工单小卡上没有标题', detail: '' });
+      const r = side.getBoundingClientRect();
+      const sc0 = document.getElementById('map-scroll').getBoundingClientRect();
+      if (innerWidth > 760 && (r.left < sc0.right - 1 || r.right > innerWidth + 1)) out.push({ where: '地图的工单', kind: '工单这一栏没在地图右边、或超出窗口', detail: Math.round(r.left) + '–' + Math.round(r.right) + ' / 地图到 ' + Math.round(sc0.right) });
+      const q = side.querySelector('.tkc-q');
+      if (!q) { out.push({ where: '地图的工单', kind: '小卡上没有引用的那段', detail: '' }); return; }
+      q.click();
+    },
+    () => {
+      if (!document.getElementById('mapview').hidden) out.push({ where: '地图的工单', kind: '点了小卡上的引用，地图没关', detail: '' });
+      const f = document.querySelector('#main .flash');
+      if (!f || !f.matches('.tk')) out.push({ where: '地图的工单', kind: '点了小卡上的引用，没跳到那段原文', detail: '' });
+      // 这次跳转多记了一步，退回来，后面「返回」的检查才对得上
+      const bk = document.getElementById('btn-back');
+      if (bk && !bk.disabled) bk.click();
+    },
+    () => {
+      // 状态查回来：点「刷新工单状态」，页面去问服务，回来的状态显示在工单小卡上
+      const bt = document.querySelector('#rail .cl-toggle [data-sync]');
+      if (!bt) { out.push({ where: '工单状态', kind: '工单小卡下面没有「刷新工单状态」', detail: '' }); return; }
+      window.__VL_FETCH2 = window.fetch;
+      window.fetch = async (u, init) => { if (u === 'api/sync') { window.__VL_SYNC = { u, body: init && init.body }; return { ok: true, json: async () => ({ ok: true, statuses: [{ action: 'sel', id: 'MUL-9', status: 'Done' }], errors: [] }) }; } return window.__VL_FETCH2(u, init); };
+      bt.click();
+    },
+    () => {
+      window.fetch = window.__VL_FETCH2 || window.fetch;
+      const c = document.querySelector('#rail .tcard[data-tqa="zz-check"] .tc-s');
+      if (!window.__VL_SYNC || window.__VL_SYNC.u !== 'api/sync') out.push({ where: '工单状态', kind: '点了以后没去问服务', detail: '' });
+      if (!c || c.textContent !== 'Done') out.push({ where: '工单状态', kind: '回来的状态没显示在工单小卡上', detail: c ? c.textContent : '没有' });
+    },
+    () => {
+      // 工单小卡：关闭（收起，底下能找回）、重新打开、删除（点两下；只去掉这一页上的记录）
+      const tcard = () => document.querySelector('#rail .tcard[data-tqa="zz-check"]');
+      const tb = (a) => tcard() && tcard().querySelector('[data-cact="' + a + '"]');
+      if (!tcard() || !tb('close') || !tb('del')) { out.push({ where: '工单小卡', kind: '工单小卡上没有「关闭」「删除」', detail: '' }); return; }
+      tb('close').click();
+      if (tcard() || document.querySelector('#main .tk')) out.push({ where: '工单小卡', kind: '关闭后，工单小卡或原文里的线还在', detail: '' });
+      const tg = document.querySelector('#rail .cl-toggle [data-cshow]');
+      if (!tg) { out.push({ where: '工单小卡', kind: '关闭后没有「看已关闭的」', detail: '' }); return; }
+      tg.click();
+      if (!tcard() || !tcard().classList.contains('closed') || !tb('reopen')) { out.push({ where: '工单小卡', kind: '点「看已关闭的」后，关掉的工单小卡没出来', detail: '' }); return; }
+      tb('reopen').click();
+      if (!tcard() || tcard().classList.contains('closed') || document.querySelector('#rail .cl-toggle [data-cshow]')) out.push({ where: '工单小卡', kind: '重新打开后，工单小卡还是关闭的样子（或「看已关闭的」还在）', detail: '' });
+      tb('del').click();
+      const mdl = document.getElementById('modal');
+      if (!tcard()) out.push({ where: '工单小卡', kind: '删除点一下就删了，应该先弹出一张卡问一句', detail: '' });
+      if (mdl.hidden || !document.getElementById('cf-yes')) { out.push({ where: '工单小卡', kind: '点删除没弹出确认卡', detail: '' }); return; }
+      if (!/Done/.test(document.getElementById('modal-body').textContent)) out.push({ where: '工单小卡', kind: '确认卡里没说工单现在的状态（Done）', detail: document.getElementById('modal-body').textContent });
+      document.getElementById('cf-no').click();
+      if (!mdl.hidden || !tcard()) out.push({ where: '工单小卡', kind: '点「不删」后，卡没关或工单小卡没了', detail: '' });
+      tb('del').click();
+      document.getElementById('cf-yes').click();
+      if (tcard() || document.querySelector('#main .tk')) out.push({ where: '工单小卡', kind: '确认删除后，工单小卡或线还在', detail: '' });
+    },
+    () => { document.getElementById('btn-map').click(); },
     () => {
       const mv = document.getElementById('mapview');
       if (!mv.querySelector('.mn.mmark[data-qa="zz-check"][data-in="q"]')) out.push({ where: '地图', kind: '问题里的标记不在地图里', detail: '' });
@@ -697,7 +966,7 @@ let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
   let dom = '';
   try {
-    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=20000', '--dump-dom', 'file://' + file],
+    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=60000', '--dump-dom', 'file://' + file],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
   } catch (e) {
     console.error(`${label}：Chrome 没跑完（${e.message.split('\n')[0]}）`);
@@ -714,5 +983,5 @@ for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000
   console.log(`${label}（${size.replace(',', '×')}）：${uniq.length} 处问题`);
   for (const x of uniq) console.log(`- [${x.where}] ${x.kind}${x.detail ? '：' + x.detail : ''}`);
 }
-fs.rmSync(tmp, { recursive: true, force: true });
+if (!process.env.VL_KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.error('kept', tmp);
 process.exit(total ? 1 : 0);

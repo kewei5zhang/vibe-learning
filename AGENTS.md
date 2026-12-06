@@ -35,6 +35,9 @@
 | `install.sh` | 安装和更新（Mac）：下载到 `~/.claude/skills/vibe-learning/`、找或下载 Node、运行 `setup.mjs` |
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
+| `actions.mjs` | 回答后面「接下来」里的动作：读学习者数据目录的 `actions.json`、运行（command、file、webhook 三种）、写进回答格式的那一段。格式写在文件开头 |
+| `examples/` | 动作的例子：`actions.multica.json`、`multica-passage.mjs`（把选中的一段字建成一个 Multica 工单，带上问题、回答、课的地址）和 `multica-plan.mjs`（把「拆成几步」建成 Multica 的父工单加分阶段的子工单，项目和标签在 `run.env` 里设，`VL_DRY_RUN=1` 只说不建） |
+| `check-actions.mjs` | `node check-actions.mjs`：查 `actions.json` 的读取、动作的运行、`/api/act` 认不认没登记的东西（另起一个服务，端口 4189） |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
 | `home.html` | 首页：开新项目、学过的项目、收进来的思维模型 |
@@ -60,6 +63,21 @@
 - 加了新的界面文字，就在 `en.json` 里补译文，再跑 `node check-locales.mjs`（查缺的、多的、对不上的 `{名字}`）。`check.mjs` 用环境变量 `VIBE_LEARNING_LANG` 选语言，两种语言各跑一遍。
 - 还没翻成英文的：安装脚本（`install.sh`、`setup.mjs`、`mac/`）、README 和 `docs/`、`console.warn` 和日志。
 
+## 接下来和动作
+
+- 每个回答最后，AI 多写一行 `{"t":"next",…}`（`answer-spec.md`「接下来」一节）：一个推荐的、最多再两个备选，只在这一页最后一个回答上显示，备注卡片和复述页不写。`ask` 点了就接着问；`action` 点了让服务去做。
+- 动作是学习者自己登记的（数据目录 `actions.json`，见 `actions.mjs`），仓库里不认识任何具体的系统。AI 只看得到 id、按钮上的字和参数名，看不到怎么运行；页面也一样。服务运行时，问题和回答取自存下的问答，参数只留动作声明过的名字，值一律是字符串，从标准输入交给命令，不拼进命令行。点击就是确认，AI 自己不会触发任何动作。
+- 页面把 AI 写的 `next` 先洗一遍（`cleanNext`）：没登记的动作丢掉、最多三项、没有 `q` 的 `ask` 丢掉。`check.mjs` 测这个，`check-actions.mjs` 测服务那一半。
+- 点一下只告诉服务「哪个问答的第几块的第几项」；动作和参数以存下的那一项为准，做成以后服务把 `done` 记进问答，做过的、正在做的都不会再做第二遍。动作按钮在点之前就把 AI 写的参数值露在按钮下面。
+- 「拆成几步」（`{"t":"plan",…}`，`answer-spec.md` 同名一节）：回答教的是要分几步去做的事时，AI 在「接下来」前面多写一块：目标加 3 到 6 步，每步有标题和 `check`（做到什么算完成）。页面上每步一个勾（默认都勾），按钮是登记的动作名加要建几步。点下去只告诉服务「哪个问答的第几块、勾了哪几步（下标）」；`plan` 里写的动作必须登记成 `"for": "plan"`，「接下来」里则不能用这种动作。
+- plan 动作的命令拿到 `plan: { goal, parent, steps: [{ index, title, check, create, ticket }] }`，回 `{ parent, steps: [{ index, note, url }] }`。服务把每一步的工单记在 `steps[i].ticket`、父工单记在 `plan.parent`；中途失败也记下已经建好的，重试时命令看得到 `ticket` 和 `parent`，只建剩下的。命令没报告每一个要建的步骤就算失败。`"dry": true` 什么都不记。
+- plan 动作的命令每建好一个工单就写一行到标准输出（每行是到那时为止的全部结果），最后一行为准；超时（`run.timeoutSec`，plan 默认 30 秒加每个要建的工单 15 秒）或中途失败，服务照样记下已经写出的。页面上建过工单的 plan 一直显示，没建过的只在这一页最后一个回答上显示；按钮上写明除了几步还要多建一个父工单。
+- 选一段字交给动作（`"for": "passage"`）：学习者在回答里（不含问题）选了字，工具条上每个登记成 `passage` 的动作多一个按钮。点下去先开对话框，页面 `POST api/draft { qa, action, passage }`，服务用较快的模型（sonnet、medium、不给工具、自己的 system 提示 `DRAFT_SYSTEM`）照问题、回答、选中的字和动作的 `hint` 起草 `{ title, description }`（写不出 JSON 回 502 `no_draft`，页面就用选中的字当底稿）；学习者改完点创建，页面 `POST api/act { qa, action, passage, anchor: {start,end,text}, args: { title, description } }`。服务检查动作是登记成 `passage` 的，问题、回答、页面从存下的问答里取，不信页面传的；`args` 只收 title 和 description；命令拿到 `{ action, args, context, passage: { text } }`，回 `{ note, url }`。成没成都往 `<项目>/data/action-log.jsonl` 写一行；成了（不是试运行）并且 anchor 合格，就在问答的 `tickets` 里记 `{ start, end, text, at, action, title, note, url }`，页面照它在那一段画线（`.tk`），点开工单；地图里它是问题下面的一个节点（`.mtk`），地图右边一栏（`#map-side`）把所有工单列成小卡：编号是工单的链接，引用的那段点一下回到原文。同一段字同一个动作在做时再点被拒（409）。AI 不知道有这种动作（`actionsNote` 不写它），「接下来」和 plan 也不能用它，反过来 passage 不能用别的。
+- 课页右边栏的工单小卡和评论：`qa.tickets[]`、`qa.comments[]{start,end,text,at,body,closed?}` 都由页面存（`closed` 只是收起，删除只去掉页面记录）；位置靠 `layoutRail()` 对齐引用的那段，悬停联动靠 `hotLink/clearHot`。改这块要跑 `check.mjs`（有工单、评论、关闭、删除、悬停、状态的步骤）。
+- 工单状态（`sync`）：`actions.json` 里动作可加命令型 `sync`；服务 `POST api/sync` 把这个动作建过的编号（`qa.tickets[].note`、plan 的 `parent` 和每步 `ticket.note`）交给它，只收请求过的编号，状态写回 `status/statusAt`（plan 是 `parentStatus`、`steps[].ticket.status`），没变的不写、写前重读文件；命令失败只报错不改已有状态。页面在打开时、地图打开时（隔 60 秒以上）、点「刷新工单状态」时调用。例子 `examples/multica-sync.mjs`。
+- 动作命令的设置（项目、标签这类）放在 `actions.json` 里这个动作的 `run.env`，不让 AI 决定：它看不到你的项目和标签，会编。
+- 登记的动作会写进回答格式；`actions.json` 改了要刷新页面才生效（页面和 AI 看到的动作清单是打开页面时定的）。
+
 ## 改东西
 
 - 对页面有意见，改 `template.html`；要改回答格式，改 `answer-spec.md`；改了数据结构，同时改 `schema.md`。改完对每个项目跑 `check.mjs`，有新交互就在 `check.mjs` 里加一项检查，并确认改之前的版本过不了这项检查。
@@ -73,7 +91,7 @@
 
 - 学习者的问答和资料，不改不删，除非他要求。改数据前先看清 `data/qa/` 里有哪些文件、各是什么时候写的，他可能刚在页面上问过。
 - 他对回答不满意（看不懂、太简略、太白话）：先找 `answer-spec.md` 里是哪一条让回答变成这样，改它。要重画已有的回答时，先把项目的 `data/` 和 `topic.json` 复制到数据目录下的 `_backup/<日期时间>-<项目>/`，再按新格式改写 `blocks`，问题和时间不动。
-- 重画被备注引用过的回答：别的问答的 `anchor.text` 是在这个回答里选中的原文，页面靠它找位置。重画后要在新回答里挑对应的那一段，改掉 `anchor` 的 `text`、`start`、`end`，再用 `check.mjs` 确认备注还对得上。
+- 重画被备注引用过的回答：别的问答的 `anchor.text`、这个回答自己的 `marks`、`tickets` 里的 `text`，都是在这个回答里选中的原文，页面靠它找位置。重画后要在新回答里挑对应的那一段，改掉 `anchor` 的 `text`、`start`、`end`，再用 `check.mjs` 确认备注还对得上。
 
 ## 测试
 

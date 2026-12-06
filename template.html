@@ -111,7 +111,7 @@ a { color: var(--accent); }
 /* 三栏：左边留白、问答、备注栏。左右两栏一样宽，问答就在窗口正中；窗口不够宽时左边先让出来，备注栏至少 280 */
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 780px) minmax(280px, 1fr); column-gap: 24px; align-items: start; padding: 0 20px; zoom: var(--z); }
 /* 这一页没有备注时，不给备注栏留位置，问答就在窗口正中（窗口不宽时也不靠左挤着） */
-@media (min-width: 900px) { .view:not(:has(.rail .card)) .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 780px) minmax(0, 1fr); } }
+@media (min-width: 900px) { .view:not(:has(.rail .card, .rail .cl-toggle)) .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 780px) minmax(0, 1fr); } }
 .grid > .main, .grid > .composer-in { grid-column: 2; }
 .grid > .rail { grid-column: 3; }
 #stream { padding-top: 28px; padding-bottom: 40px; }
@@ -157,6 +157,7 @@ button.trail-i:hover { color: var(--accent); }
   .grid > .main, .grid > .composer-in, .grid > .rail { grid-column: 1; grid-row: auto; }
   .rail { position: static; display: flex; flex-direction: column; gap: 10px; }
   .rail .card { position: static; width: auto; }
+  .cl-toggle { position: static; }
 }
 
 /* ---------- 问答 ---------- */
@@ -175,6 +176,29 @@ button.trail-i:hover { color: var(--accent); }
 @keyframes pulse { 50% { opacity: .25; } }
 .a-text.typing > :last-child::after { content: ""; display: inline-block; width: .45em; height: 1.05em; margin-left: 3px; vertical-align: -.15em; border-radius: 2px; background: var(--accent); animation: pulse 1s ease-in-out infinite; }
 .saved { align-self: flex-start; border: 1px solid var(--ok); background: var(--ok-soft); color: var(--ok); border-radius: 8px; padding: 6px 12px; font-size: 13.5px; cursor: pointer; text-align: left; }
+.next { align-self: stretch; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.next-h { font-size: 12.5px; color: var(--ink-3); }
+.nx { text-align: left; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); border-radius: 8px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+.nx:hover { border-color: var(--accent); }
+.nx, .katex-mathml { user-select: none; }
+.nx.main { border-color: var(--accent); background: var(--accent-soft); }
+.nx.act::before { content: '＋ '; color: var(--accent); }
+.nx small { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 2px; }
+.nx small.nxa { color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nx small.nxa b { color: var(--ink-3); font-weight: 600; }
+.plan { align-self: stretch; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; background: var(--sheet); }
+.pl-h { font-size: 12.5px; color: var(--ink-3); }
+.pl-goal { font-weight: 600; font-size: 14.5px; }
+.pl-step { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.pl-step input { margin-top: 3px; }
+.pl-step small { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 1px; overflow-wrap: anywhere; }
+.pl-step.made { cursor: default; }
+.pl-t { color: var(--ok); }
+.pl-t a { color: inherit; }
+.nx.busy { opacity: .6; cursor: progress; }
+.nx.done { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); cursor: default; }
+.nx.done::before { content: '✓ '; }
+.nx.done a { color: inherit; }
 .composer { border-top: 1px solid var(--rule); background: var(--sheet); }
 .composer .grid { padding-top: 10px; padding-bottom: 12px; }
 /* 输入框：一个圆角的整体，右下角嵌一个圆按钮。没写字时按钮是灰的；正在回答时换成「停止」 */
@@ -190,6 +214,43 @@ button.trail-i:hover { color: var(--accent); }
 #ask-status { margin-top: 6px; }
 
 /* ---------- 选中一段：问 Claude、标记 ---------- */
+mark.tk { background: transparent; color: inherit; border-bottom: 2px solid var(--accent); cursor: pointer; }
+tspan.tk { text-decoration: underline; text-decoration-color: var(--accent); cursor: pointer; }
+mark.cmt { background: transparent; color: inherit; border-bottom: 2px dotted var(--marker-ink, var(--ink-3)); cursor: pointer; }
+tspan.cmt { text-decoration: underline dotted; cursor: pointer; }
+mark.cmt.hot { background: color-mix(in srgb, var(--marker) 55%, transparent); }
+tspan.cmt.hot { fill: var(--r-causes); font-weight: 700; }
+mark.tk.closed, mark.cmt.closed, .card.closed { opacity: .55; }
+.ccard { cursor: default; border-left: 3px solid var(--marker); display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; }
+.ccard.hot { box-shadow: 0 0 0 1px var(--marker-ink, var(--accent)), var(--shadow); }
+.cm-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.5; }
+.tc-act { display: flex; gap: 10px; }
+.tc-act:not(.on) { visibility: hidden; }
+.card:hover .tc-act, .card.hot .tc-act, .tc-act:focus-within { visibility: visible; }
+.cl-toggle { position: absolute; left: 0; display: flex; gap: 14px; }
+.cl-toggle button, .ms-sync { border: 0; background: none; padding: 4px 2px; font-size: 12.5px; color: var(--ink-3); cursor: pointer; }
+.cl-toggle button:hover, .ms-sync:hover { color: var(--accent); }
+.ms-sync { font-weight: 400; margin-left: 8px; }
+.tc-s, .tkc-s { margin-left: 8px; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: var(--code-bg, var(--paper)); color: var(--ink-2); border: 1px solid var(--rule); white-space: nowrap; }
+.tc-s[data-s="done"], .tc-s[data-s="completed"] { color: var(--ok); border-color: var(--ok); }
+.tc-s[data-s="cancelled"], .tc-s[data-s="canceled"] { text-decoration: line-through; color: var(--ink-3); }
+.tkc.closed { opacity: .55; }
+mark.tk.hot { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+tspan.tk.hot { fill: var(--accent); font-weight: 700; }
+.tcard.hot { box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.tcard { cursor: default; border-left: 3px solid var(--accent); display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; }
+.tc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tc-id { font-weight: 700; font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }
+.tc-m { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.tc-t { font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.tk-form { display: flex; flex-direction: column; gap: 10px; }
+.tk-q { margin: 0; padding: 6px 12px; border-left: 3px solid var(--rule); color: var(--ink-2); font-size: 13.5px; max-height: 5.5em; overflow: auto; white-space: pre-wrap; }
+.tk-l { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.tk-in { font: inherit; font-size: 14px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; }
+textarea.tk-in { resize: vertical; line-height: 1.5; }
+.tk-dup { font-size: 12.5px; color: var(--r-causes); }
+.tk-st { font-size: 12.5px; color: var(--ink-3); min-height: 1.4em; }
+.tk-bt { display: flex; justify-content: flex-end; gap: 8px; }
 mark.hl { background: var(--marker); color: var(--marker-ink); border-radius: 2px; cursor: pointer; }
 tspan.hl { fill: var(--r-causes); font-weight: 700; cursor: pointer; }
 tspan.cm { text-decoration: underline; cursor: pointer; }
@@ -224,6 +285,8 @@ tspan.cm.on { fill: var(--accent); }
 .cdel { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-3); font-size: 12px; }
 .cdel:hover, .cdel.arm { color: var(--r-contrast); }
 .cdel.arm { font-weight: 600; }
+.cf-t { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
+.cf-del { color: var(--r-contrast); border-color: var(--r-contrast); }
 .card .cdel { visibility: hidden; }
 .card:hover .cdel, .card.on .cdel, .card .cdel.arm, .card .cdel:focus-visible { visibility: visible; }
 .thread-head { margin: 0 0 28px; }
@@ -266,6 +329,18 @@ tspan.cm.on { fill: var(--accent); }
 .mapview { position: absolute; inset: 0; z-index: 40; background: var(--paper); display: flex; flex-direction: column; }
 .map-head { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--rule); background: var(--sheet); }
 .map-head b { flex: 1; }
+.map-body { flex: 1; min-height: 0; display: flex; }
+.map-side { flex: none; width: 300px; border-left: 1px solid var(--rule); background: var(--sheet); overflow: auto; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 10px; }
+.ms-h { font: 700 14px/1.3 var(--f-display); margin: 0; }
+.ms-sub { font-size: 12.5px; color: var(--ink-3); margin: 0 0 4px; }
+.tkc { border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--paper); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.tkc-id { font-weight: 700; font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }
+.tkc-t { font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.tkc-q { text-align: left; border: 0; background: none; padding: 4px 8px; border-left: 3px solid var(--marker); font: inherit; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); cursor: pointer; overflow-wrap: anywhere; }
+.tkc-q:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.tkc-m { font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .map-body { flex-direction: column; } .map-side { width: auto; border-left: 0; border-top: 1px solid var(--rule); max-height: 40%; } }
+.mtk { border-color: var(--accent); background: var(--accent-soft); font-size: 12.5px; }
 .map-scroll { flex: 1; min-height: 0; overflow: auto; padding: 28px 32px 40px; }
 .map-scroll.panning, .map-scroll.panning * { cursor: grabbing; user-select: none; }
 .mm { position: relative; }
@@ -485,6 +560,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .shot img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border: 1px solid var(--rule); border-radius: 8px; background: var(--code-bg); cursor: zoom-in; }
 .shot figcaption { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
 .modal-body img.zoom { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; }
+.modal-box:has(.cf-form) { width: min(340px, 100%); }
+.modal-box:has(.cf-form) .modal-head { border-bottom: 0; padding-bottom: 0; }
+.modal-box:has(.cf-form) .modal-body { padding-top: 6px; }
+.cf-form .tk-bt { margin-top: 12px; }
 .modal-box:has(img.zoom) { width: min(1200px, 100%); }
 .fold { border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
 .fold > summary { padding: 8px 12px; cursor: pointer; font-size: 14px; color: var(--ink-2); list-style-position: inside; }
@@ -536,6 +615,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
 .modal-body { padding: 16px 20px 24px; overflow: auto; }
 .modal-body pre.raw { white-space: pre-wrap; font: 13px/1.6 var(--f-mono); margin: 0; }
+.toast a { color: inherit; text-decoration: underline; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 13px; z-index: 70; max-width: calc(100% - 32px); }
 
 @media (max-width: 720px) {
@@ -572,7 +652,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         <p class="hint" id="ask-status"></p>
       </div></div>
     </form>
-    <div class="mapview" id="mapview" hidden><div class="map-head"><b>{{地图}}</b><button type="button" class="btn sm" id="map-close">{{关闭}}</button></div><div class="map-scroll" id="map-scroll"></div></div>
+    <div class="mapview" id="mapview" hidden><div class="map-head"><b>{{地图}}</b><button type="button" class="btn sm" id="map-close">{{关闭}}</button></div><div class="map-body"><div class="map-scroll" id="map-scroll"></div><aside class="map-side" id="map-side" aria-label="{{工单}}" hidden></aside></div></div>
   </section>
 </div>
 <div class="selbar" id="selbar" role="toolbar" aria-label="{{选中的这段}}" hidden></div>
@@ -587,6 +667,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 <!--I18N-->
 <script type="application/json" id="topic-data">__TOPIC_JSON__</script>
 <script type="application/json" id="spec-data">__SPEC_JSON__</script>
+<script type="application/json" id="actions-data">__ACTIONS_JSON__</script>
 <script>
 (() => {
   'use strict';
@@ -594,6 +675,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 项目本身。刚开的项目，后台起好标题和底稿后会换成新的（见 topicChanged）
   let TOPIC = JSON.parse($('topic-data').textContent);
   const SPEC = JSON.parse($('spec-data').textContent);
+  // 学习者登记的动作（数据目录的 actions.json）：只有 id、按钮上的字、AI 要填的参数；怎么运行只有服务知道
+  const ACTIONS = JSON.parse($('actions-data').textContent);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const now = () => new Date().toISOString();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -830,6 +913,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   // 课程的截图在项目的 media/ 里，只认这个目录里的相对地址
   const mediaSrc = (src) => (/^media\/[^/]+$/.test(String(src)) ? 'media/' + encodeURIComponent(String(src).slice(6)) : '');
+  // 正在运行的动作（问答 id:第几块:第几项）
+  const NX_BUSY = new Set();
+  // 拆成几步里，学习者取消了勾的那些（问答 id:第几块:第几步）
+  const PL_OFF = new Set();
   // key：这一块是哪个问答的第几块，折叠块靠它记住开着没有
   function blockHTML(b, key) {
     if (!b) return '';
@@ -847,6 +934,38 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (b.t === 'saved') {
       const name = String(b.path).replace(/^\.?\/?files\//, '');
       return '<button type="button" class="saved" data-file="' + esc(name) + '">' + i18n('已存到资料：') + esc(name) + (b.note ? '<small>' + esc(b.note) + '</small>' : '') + '</button>';
+    }
+    // 拆成几步：每步一个勾（默认都勾），点按钮把勾着的建成工单；建过的显示工单编号，不再能勾
+    if (b.t === 'plan' && key) {
+      const steps = arr(b.steps);
+      const reg = ACTIONS.find((a) => a.id === b.action);
+      const todo = steps.filter((st, i) => !st.ticket && !PL_OFF.has(key + ':' + i)).length;
+      const busy = NX_BUSY.has(key + ':plan');
+      const link = (t) => (t.url && /^https?:\/\//.test(t.url) ? '<a href="' + esc(t.url) + '" target="_blank" rel="noopener">' + esc(t.note || t.url) + '</a>' : esc(t.note || ''));
+      const rows = steps.map((st, i) => {
+        const id = key + ':' + i;
+        const t = st.ticket && typeof st.ticket === 'object' ? st.ticket : null;
+        return '<label class="pl-step' + (t ? ' made' : '') + '"><input type="checkbox" data-plpick="' + esc(id) + '"' + (t || !PL_OFF.has(id) ? ' checked' : '') + (t || busy ? ' disabled' : '') + '><span><b>' + esc(st.title) + '</b>' +
+          (st.check ? '<small>' + i18n('做到什么算完成：') + esc(st.check) + '</small>' : '') + (t ? '<small class="pl-t">✓ ' + link(t) + (t.status ? ' · ' + esc(t.status) : '') + '</small>' : '') + '</span></label>';
+      }).join('');
+      const unmade = steps.some((st) => !st.ticket);
+      return '<div class="plan"><div class="pl-h">' + i18n('拆成几步') + '</div><div class="pl-goal">' + esc(b.goal) + (b.parent ? '<small class="pl-t">' + esc(b.parent) + (b.parentStatus ? ' · ' + esc(b.parentStatus) : '') + '</small>' : '') + '</div>' + rows +
+        (unmade && reg ? '<button type="button" class="nx act main' + (busy ? ' busy' : '') + '" data-plgo="' + esc(key) + '"' + (busy || !todo ? ' disabled' : '') + '>' + esc(reg.label) + '<small>' + (b.parent ? i18n('{n} 步', { n: todo }) : i18n('{n} 步，外加一个父工单', { n: todo })) + '</small></button>' : '') + '</div>';
+    }
+    // 接下来：key 是 问答 id:第几块；还在写的回答没有 key，不画
+    if (b.t === 'next' && key) {
+      const btns = arr(b.items).map((it, n) => {
+        const id = key + ':' + n;
+        const busy = NX_BUSY.has(id);
+        const done = it.done && typeof it.done === 'object' ? it.done : null;
+        const cls = 'nx' + (n === 0 ? ' main' : '') + (it.kind === 'action' ? ' act' : '') + (busy ? ' busy' : '') + (done ? ' done' : '');
+        const note = done ? (done.url && /^https?:\/\//.test(done.url) ? '<small><a href="' + esc(done.url) + '" target="_blank" rel="noopener">' + esc(done.note || done.url) + '</a></small>' : done.note ? '<small>' + esc(done.note) + '</small>' : '') : '';
+        // 点之前就让他看到：真正会运行的是登记的哪个动作，和这一下交给它的全部参数值（不截断：发出去的就是看到的）
+        const reg = it.kind === 'action' ? ACTIONS.find((a) => a.id === it.action) : null;
+        const shown = !done && reg ? '<small class="nxa"><b>' + esc(reg.id) + '</b> ' + esc(reg.label) + '</small>' + Object.keys(it.args || {}).filter((k) => str(it.args[k])).map((k) => '<small class="nxa"><b>' + esc(k) + '</b> ' + esc(it.args[k]) + '</small>').join('') : '';
+        return '<button type="button" class="' + cls + '" data-nx="' + esc(id) + '"' + (busy || done ? ' disabled' : '') + '>' + esc(it.label) + shown + note + '</button>';
+      }).join('');
+      return '<div class="next"><div class="next-h">' + i18n('接下来') + '</div>' + btns + '</div>';
     }
     return '';
   }
@@ -903,6 +1022,36 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     for (const t of tries) { try { return JSON.parse(t); } catch { /* 试下一个 */ } }
     return null;
   }
+  // 「接下来」：最多 3 项，第一项是推荐的。ask 是接着问一句；action 只认学习者登记过的动作（ACTIONS），别的丢掉，
+  // 参数只留动作声明过的名字。AI 写的东西到这里都当成不可信的文字
+  function cleanNext(o) {
+    const items = [];
+    for (const it of arr(o.items)) {
+      if (!it || typeof it !== 'object' || items.length >= 3 || !str(it.label)) continue;
+      const label = String(it.label).trim().slice(0, 60);
+      if (it.kind === 'ask' && str(it.q)) items.push({ kind: 'ask', label, q: String(it.q).trim().slice(0, 300) });
+      else if (it.kind === 'action') {
+        const act = ACTIONS.find((a) => a.id === it.action && a.for === 'item');
+        if (!act) continue;
+        const args = {};
+        for (const k of Object.keys(act.args)) args[k] = it.args && typeof it.args === 'object' && Object.hasOwn(it.args, k) && it.args[k] != null ? String(it.args[k]).slice(0, 2000) : '';
+        items.push({ kind: 'action', label, action: act.id, args });
+      }
+    }
+    return items.length ? { t: 'next', items } : null;
+  }
+  // 「拆成几步」：2 到 8 步；action 只认登记成 for: plan 的动作，没有就整块丢掉。每一步有标题和「做到什么算完成」
+  function cleanPlan(o) {
+    const reg = ACTIONS.find((a) => a.id === o.action && a.for === 'plan');
+    if (!reg || !str(o.goal)) return null;
+    const steps = [];
+    for (const st of arr(o.steps)) {
+      if (!st || typeof st !== 'object' || !str(st.title) || steps.length >= 8) continue;
+      steps.push({ title: String(st.title).trim().slice(0, 160), check: str(st.check) ? String(st.check).trim().slice(0, 240) : '' });
+    }
+    return steps.length >= 2 ? { t: 'plan', action: reg.id, goal: String(o.goal).trim().slice(0, 200), steps } : null;
+  }
+  if (window.__VL_DATA) { window.__VL_CLEAN_NEXT = cleanNext; window.__VL_CLEAN_PLAN = cleanPlan; } // check.mjs 用
   function toBlocks(objs, raw) {
     const blocks = [];
     for (const o of objs) {
@@ -910,6 +1059,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (o.t === 'text' && str(o.md)) blocks.push({ t: 'text', md: String(o.md) });
       else if (o.t === 'view' && RENDER[o.kind]) blocks.push(o);
       else if (o.t === 'saved' && str(o.path)) blocks.push({ t: 'saved', path: String(o.path), note: String(o.note || '') });
+      else if (o.t === 'next') { const nb = cleanNext(o); if (nb) blocks.push(nb); }
+      else if (o.t === 'plan') { const pb = cleanPlan(o); if (pb) blocks.push(pb); }
     }
     if (!blocks.length && str(raw)) blocks.push({ t: 'text', md: String(raw).trim() });
     return blocks;
@@ -1129,6 +1280,51 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       renderComposer();
     }
   }
+  // 点了「接下来」里的一项：ask 就接着问；action 让服务去做，做完把结果记在这一项上（done）存回去
+  async function runNext(id) {
+    const [qid, bi, ii] = String(id).split(':');
+    const qa = qaById(qid);
+    const b = qa && arr(qa.blocks)[+bi];
+    const it = b && b.t === 'next' && arr(b.items)[+ii];
+    if (!it) return;
+    if (it.kind === 'ask') { ask(it.q); return; }
+    if (it.done || NX_BUSY.has(id)) return;
+    NX_BUSY.add(id);
+    renderStream();
+    try {
+      // 只说是哪个问答的第几块的第几项；动作和参数服务从存下的问答里取。成了，服务已经把结果记在问答里
+      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: qa.id, block: +bi, item: +ii }) });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.ok) it.done = { at: now(), note: String(j.note || ''), url: String(j.url || '') };
+      else toast(i18n('没做成：') + ((j && j.error) || ''));
+    } catch { toast(i18n('没做成：服务没有回应')); }
+    NX_BUSY.delete(id);
+    renderStream();
+  }
+  // 点了「拆成几步」的按钮：把勾着的、还没建的几步交给服务（只说下标），服务把建好的工单记在问答里
+  async function runPlan(key) {
+    const [qid, bi] = String(key).split(':');
+    const qa = qaById(qid);
+    const b = qa && arr(qa.blocks)[+bi];
+    if (!b || b.t !== 'plan' || NX_BUSY.has(key + ':plan')) return;
+    const idx = arr(b.steps).map((st, i) => i).filter((i) => !b.steps[i].ticket && !PL_OFF.has(key + ':' + i));
+    if (!idx.length) return;
+    NX_BUSY.add(key + ':plan');
+    renderStream();
+    try {
+      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: qa.id, block: +bi, steps: idx }) });
+      const j = await r.json().catch(() => ({}));
+      if (j && !j.dry) {
+        // 中途失败也会带回已经建好的：记下，再点就只建剩下的
+        if (j.parent && !b.parent) b.parent = String(j.parent);
+        for (const x of arr(j.steps)) if (idx.includes(x.index) && b.steps[x.index]) b.steps[x.index].ticket = { at: now(), note: String(x.note || ''), url: String(x.url || '') };
+      }
+      if (j && j.dry) toast(String(j.note || 'dry run'));
+      else if (!j || !j.ok) toast(i18n('没做成：') + ((j && j.error) || ''));
+    } catch { toast(i18n('没做成：服务没有回应')); }
+    NX_BUSY.delete(key + ':plan');
+    renderStream();
+  }
   async function settle(p, blocks, interrupted) {
     S.pending = null;
     const qa = { id: newId(), at: now(), q: p.q, thread: p.t || undefined, near: p.near || undefined, anchor: p.anchor || undefined, retell: p.retell || undefined, blocks, interrupted: interrupted || undefined };
@@ -1167,7 +1363,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const t = pageOf(qa);
     // 复述页里 AI 画的图，可以收进思维模型（首页上有一栏）；别的页里的回答，白框右上角能开始复述
     const inRetell = !!retellOf(t);
+    // 接下来只在这一页最后一个回答上放；复述页上不放
+    const last = pageQAs(t).slice(-1)[0];
     const inner = blocks.map((b, i) => {
+      // 接下来只在这一页最后一个回答上放；拆成几步一旦建过工单，就一直留着（链接和没建的步骤还要用）
+      const notLast = !last || last.id !== qa.id;
+      if (b.t === 'next' && (inRetell || notLast)) return '';
+      if (b.t === 'plan' && (inRetell || (notLast && !b.parent && !arr(b.steps).some((st) => st.ticket)))) return '';
       let h = blockHTML(b, qa.id + ':' + i);
       if (b.t === 'view' && b.kind === 'steps') h = keySteps(h, qa.id + ':' + i);
       if (!inRetell || i >= arr(qa.blocks).length || b.t !== 'view' || b.kind !== 'draw' || !h) return h;
@@ -1271,13 +1473,52 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 删掉一条备注的按钮。正在回答的那条不给删
   const delHTML = (t, sep) => (S.pending && notePages(t).includes(S.pending.t) ? '' : (sep || '') + '<button type="button" class="cdel' + (delArm === t ? ' arm' : '') + '" data-del="' + esc(t) + '">' + delLabel(t) + '</button>');
   // 侧栏的一张备注卡片：引用的那段、这条备注里的问答、追问框
+  // 右边灰色栏里的小卡（像 Notion 的评论）：工单和评论都对齐到那一段话，鼠标放上去那一段亮起来。
+  // 每张卡都能「关闭」（收起来，页面底下点「看已关闭的」能找回、重新打开）和「删除」（点两下才删）。删工单只是把这一页上的记录和标记去掉，工单系统里的工单还在
+  const closedOf = (q) => arr(q.tickets).filter((m) => m.closed).length + arr(q.comments).filter((m) => m.closed).length;
+  const cardActs = (kind, q, i, m, edit) => {
+    const at = ' data-ck="' + kind + '" data-cq="' + esc(q.id) + '" data-ci="' + i + '"';
+    return '<div class="tc-act">' +
+      (kind === 'c' && !m.closed ? '<button type="button" class="cdel" data-cact="edit"' + at + '>' + i18n('编辑') + '</button>' : '') +
+      '<button type="button" class="cdel" data-cact="' + (m.closed ? 'reopen' : 'close') + '"' + at + '>' + (m.closed ? i18n('重新打开') : i18n('关闭')) + '</button>' +
+      '<button type="button" class="cdel" data-cact="del"' + at + (kind === 't' ? ' title="' + esc(i18n('只去掉这一页上的记录，工单系统里的工单还在')) + '"' : '') + '>' + i18n('删除') + '</button></div>';
+  };
+  function ticketCardHTML(q, m, i) {
+    if (m.closed && !S.showClosed) return '';
+    const url = /^https?:\/\//.test(m.url || '') ? m.url : '';
+    const id = esc(m.note || '#');
+    const act = ACTIONS.find((a) => a.id === m.action);
+    return '<div class="card tcard' + (m.closed ? ' closed' : '') + '" data-tqa="' + esc(q.id) + '" data-ti="' + i + '">' +
+      '<div class="tc-top"><span>' + (url ? '<a class="tc-id" href="' + esc(url) + '" target="_blank" rel="noopener">' + id + '</a>' : '<span class="tc-id">' + id + '</span>') + statusChip(m.status) + '</span><span class="tc-m">' + (act ? esc(act.label) + ' · ' : '') + esc(String(m.at || '').slice(0, 10)) + '</span></div>' +
+      (m.title ? '<div class="tc-t">' + esc(m.title) + '</div>' : '') + cardActs('t', q, i, m) + '</div>';
+  }
+  // 评论：学习者自己在一段话上写的话，不问 AI。新写的、正在改的那张里是输入框
+  function commentCardHTML(q, m, i) {
+    if (m && m.closed && !S.showClosed) return '';
+    const editing = m ? S.cedit && S.cedit.qa === q.id && S.cedit.i === i : true;
+    const ci = m ? i : 'draft';
+    return '<div class="card ccard' + (m && m.closed ? ' closed' : '') + '" data-cqa="' + esc(q.id) + '" data-ci="' + ci + '">' + (editing
+      ? '<textarea id="cm-input" class="tk-in" rows="3" placeholder="' + esc(i18n('写评论…')) + '">' + esc(S.ctext || '') + '</textarea><div class="tc-act on"><button type="button" class="cdel" data-csave="1">' + i18n('保存') + '</button><button type="button" class="cdel" data-ccancel="1">' + i18n('取消') + '</button></div>'
+      : '<div class="cm-body">' + esc(m.body) + '</div><div class="tc-top"><span class="tc-m">' + esc(String(m.at || '').slice(0, 10)) + '</span></div>' + cardActs('c', q, i, m)) + '</div>';
+  }
+  const commentCards = (qs) => qs.flatMap((q) => arr(q.comments).map((m, i) => commentCardHTML(q, m, i)).concat(S.cdraft && S.cdraft.qa === q.id ? [commentCardHTML(q, null, 0)] : [])).join('');
+  const SYNC = () => ACTIONS.some((a) => a.sync);
+  const statusChip = (st, cls) => (st ? '<span class="' + (cls || 'tc-s') + '" data-s="' + esc(String(st).toLowerCase()) + '">' + esc(st) + '</span>' : '');
+  const railTail = (qs) => {
+    const n = qs.reduce((a, q) => a + closedOf(q), 0);
+    if (!n) S.showClosed = false; // 没有关闭的了，「看已关闭的」也就回到没开
+    const sy = SYNC() && qs.some((q) => arr(q.tickets).length);
+    if (!n && !sy) return '';
+    return '<div class="cl-toggle">' + (n ? '<button type="button" data-cshow="1">' + (S.showClosed ? i18n('收起已关闭的') : i18n('看已关闭的（{n}）', { n })) + '</button>' : '') +
+      (sy ? '<button type="button" data-sync="1">' + (SYNCING ? i18n('正在查…') : i18n('刷新工单状态')) + '</button>' : '') + '</div>';
+  };
   function cardHTML(n) {
     const qs = pageQAs(n.t);
     const pend = S.pending && S.pending.t === n.t;
     const draft = S.draft && S.draft.t === n.t;
     const count = qs.length + (pend ? 1 : 0);
     // 卡片里的一步步的图也记着翻到哪一页，和整页里同一个回答用同一个记号
-    let body = qs.map((q) => '<div class="cq">' + esc(q.q) + '</div><div class="ca">' + arr(q.blocks).map((b, i) => keyedBlockHTML(b, q.id + ':' + i)).join('') + '</div>').join('');
+    let body = qs.map((q) => '<div class="cq">' + esc(q.q) + '</div><div class="ca">' + arr(q.blocks).filter((b) => b.t !== 'next' && b.t !== 'plan').map((b, i) => keyedBlockHTML(b, q.id + ':' + i)).join('') + '</div>').join('');
     if (pend) body += '<div class="cq">' + esc(S.pending.q) + '</div><div class="ca" id="pending">' + pendingInner() + '</div>';
     const btns = (count > 1 ? '<span>' + i18n('{n} 条问答', { n: count }) + '</span>' : '<span></span>') +
       (draft && !pend ? i18n('<button type="button" class="linkish" data-cancel>取消</button>') : qs.length ? '<span class="card-acts">' + cpickHTML(n.t, 'cpick') + delHTML(n.t) + '</span>' : '');
@@ -1310,6 +1551,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const top = box.scrollTop;
     const atBottom = box.scrollHeight - top - box.clientHeight < 80;
     const focused = document.activeElement && document.activeElement.classList.contains('card-input') ? document.activeElement.dataset.t : null;
+    const cfocus = !!(document.activeElement && document.activeElement.id === 'cm-input');
     const qs = pageQAs(t);
     let main = t === RT ? retellsHTML() : (t ? headHTML(t) : '') + streamHTML(t, qs);
     if (!main) main = emptyHTML();
@@ -1318,7 +1560,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const oldToc = document.querySelector('#stream .toc');
     const tocTop = oldToc ? oldToc.scrollTop : 0;
     $('stream').innerHTML = (S.qas.length ? i18n('<nav class="toc" aria-label="目录">') + tocHTML() + '</nav>' : '') +
-      '<div class="main" id="main">' + (trail ? i18n('<nav class="trail inline" aria-label="这一页是怎么来的">') + trail + '</nav>' : '') + main + i18n('</div><aside class="rail" id="rail" aria-label="备注">') + notes.map(cardHTML).join('') + '</aside>';
+      '<div class="main" id="main">' + (trail ? i18n('<nav class="trail inline" aria-label="这一页是怎么来的">') + trail + '</nav>' : '') + main + i18n('</div><aside class="rail" id="rail" aria-label="备注">') + notes.map(cardHTML).join('') + (t === RT ? '' : qs.flatMap((q) => arr(q.tickets).map((m, i) => ticketCardHTML(q, m, i))).join('') + commentCards(qs) + railTail(qs)) + '</aside>';
     // 目录重画后停在原来滚到的地方；换了页才把这一页滚进视野
     const toc = document.querySelector('#stream .toc');
     if (toc) {
@@ -1332,8 +1574,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     fixDrawings($('stream'));
     linkTimes($('stream'));
     applySteps($('stream'));
-    for (const qa of qs) { applyMarks(qa); applyAnchors(qa); }
+    for (const qa of qs) { applyMarks(qa); applyTickets(qa); applyComments(qa); applyAnchors(qa); }
     document.querySelectorAll('.card-input').forEach((el) => { if (el.value) fit(el, 120); });
+    if (cfocus) { const el = $('cm-input'); if (el) { el.focus({ preventScroll: true }); el.selectionStart = el.selectionEnd = el.value.length; } }
     if (focused) { const el = document.querySelector('.card-input[data-t="' + CSS.escape(focused) + '"]'); if (el) el.focus({ preventScroll: true }); }
     ro.disconnect();
     ro.observe($('main'));
@@ -1372,12 +1615,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!rail || !main) return;
     const cards = [...rail.querySelectorAll('.card')];
     for (const c of cards) { const b = c.querySelector('.card-body'); if (b) b.classList.toggle('clip', b.scrollHeight > b.clientHeight + 2); }
-    if (!cards.length || getComputedStyle(cards[0]).position !== 'absolute') { rail.style.minHeight = ''; return; }
+    if (!cards.length || getComputedStyle(cards[0]).position !== 'absolute') { rail.style.minHeight = ''; const tg0 = rail.querySelector('.cl-toggle'); if (tg0) tg0.style.top = ''; return; }
     const base = rail.getBoundingClientRect().top;
     // 宽窗口里问答区是放大的（见 --z）：量出来的位置是放大后的，卡片的 top 要按没放大的写
     const z = rail.currentCSSZoom || 1;
     const items = cards.map((c) => {
-      const a = main.querySelector('.cm[data-t="' + CSS.escape(c.dataset.t) + '"]') || main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.qa) + '"]');
+      const a = c.dataset.cqa ? main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.cqa) + '"] .cmt[data-i="' + CSS.escape(c.dataset.ci) + '"]') || main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.cqa) + '"]') : c.dataset.tqa ? main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.tqa) + '"] .tk[data-i="' + CSS.escape(c.dataset.ti) + '"]') || main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.tqa) + '"]') : main.querySelector('.cm[data-t="' + CSS.escape(c.dataset.t) + '"]') || main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.qa) + '"]');
       return { c, want: a ? (a.getBoundingClientRect().top - base) / z - 8 : 0, h: c.offsetHeight };
     }).sort((x, y) => x.want - y.want);
     const pos = items.map((x) => x.want);
@@ -1386,7 +1629,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     for (let i = 0; i < items.length; i++) pos[i] = Math.max(pos[i], i ? pos[i - 1] + items[i - 1].h + GAP : 0);
     items.forEach((x, i) => { x.c.style.top = Math.round(pos[i]) + 'px'; });
     const last = items.length - 1;
-    rail.style.minHeight = Math.ceil(pos[last] + items[last].h + 24) + 'px';
+    const tg = rail.querySelector('.cl-toggle');
+    if (tg) tg.style.top = Math.ceil(pos[last] + items[last].h + 10) + 'px';
+    rail.style.minHeight = Math.ceil(pos[last] + items[last].h + 24 + (tg ? 32 : 0)) + 'px';
   }
   function activate(t) {
     S.active = t || null;
@@ -1569,12 +1814,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (part) { part.scrollIntoView({ block: 'start' }); markPart(); layoutRail(); return; }
     const box = $('stream-scroll');
     const hl = opt.qa && opt.mark != null ? document.querySelector('#qa-' + CSS.escape(opt.qa) + ' ' + (opt.in === 'q' ? '.q' : '.a') + ' .hl[data-m="' + opt.mark + '"]') : null;
+    const tkEl = opt.qa && opt.tk != null ? document.querySelector('#qa-' + CSS.escape(opt.qa) + ' .a .tk[data-i="' + opt.tk + '"]') : null;
     const kb = opt.qa && opt.fig != null ? document.querySelector('#qa-' + CSS.escape(opt.qa) + ' [data-keep][data-i="' + opt.fig + '"]') : null;
     const fig = kb ? kb.closest('.view-fig') : null;
-    const el = hl || fig || (opt.qa ? $('qa-' + opt.qa) : opt.note ? document.querySelector('#main .cm[data-t="' + CSS.escape(opt.note) + '"]') : null);
+    const el = hl || tkEl || fig || (opt.qa ? $('qa-' + opt.qa) : opt.note ? document.querySelector('#main .cm[data-t="' + CSS.escape(opt.note) + '"]') : null);
     if (el) {
-      el.scrollIntoView({ block: opt.note || hl ? 'center' : 'start' });
-      const f = hl ? (hl.namespaceURI === SVG_NS ? hl.closest('.view-fig') : hl) : fig || (opt.qa ? el.querySelector('.a') : el);
+      el.scrollIntoView({ block: opt.note || hl || tkEl ? 'center' : 'start' });
+      const f = tkEl ? (tkEl.namespaceURI === SVG_NS ? tkEl.closest('.view-fig') : tkEl) : hl ? (hl.namespaceURI === SVG_NS ? hl.closest('.view-fig') : hl) : fig || (opt.qa ? el.querySelector('.a') : el);
       if (f) { f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); }
     } else box.scrollTop = scrollMemo[S.page] != null ? scrollMemo[S.page] : S.page || (COURSE() && S.qas.some(isLesson)) ? 0 : box.scrollHeight; // 课程那一集从头看起
     layoutRail();
@@ -1624,7 +1870,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       qs.forEach((q, i) => {
         // 这一行分出去的：问题里的标记，然后回答里的标记和备注按在文中的先后
         const kids = arr(q.qmarks).map((m, j) => ({ mark: m, i: j, w: 'q' }))
-          .concat(arr(q.marks).map((m, j) => ({ at: m.start, mark: m, i: j, w: 'a' }))
+          
+          .concat(arr(q.marks).map((m, j) => ({ at: m.start, mark: m, i: j, w: 'a' })).concat(arr(q.tickets).map((m, j) => ({ at: m.start, tk: m, i: j })))
             .concat(notesOn(q.id).filter((n) => pageQAs(n.t).length).map((n) => ({ at: n.anchor.start, t: n.t })))
             .sort((p1, p2) => p1.at - p2.at));
         if (!kids.length) return;
@@ -1633,10 +1880,14 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         const tx = x + BW + GX / 2;
         const ys = [];
         for (const k of kids) {
-          const off = k.mark ? MH / 2 : HH / 2;
+          const off = k.mark || k.tk ? MH / 2 : HH / 2;
           const kt = Math.max(cursor, mid - off);
           let bottom;
-          if (k.mark) {
+          if (k.tk) {
+            html += '<button type="button" class="mn mtk" data-go="' + esc(t) + '" data-qa="' + esc(q.id) + '" data-tk="' + k.i + '" title="' + esc((k.tk.status ? k.tk.status + ' — ' : '') + (k.tk.title || k.tk.text)) + '" style="left:' + kx + 'px;top:' + kt + 'px;width:' + MW + 'px;height:' + MH + 'px"><span>' + esc(short((k.tk.note ? k.tk.note + ' ' : '') + (k.tk.title || k.tk.text), 40)) + '</span></button>';
+            width = Math.max(width, kx + MW);
+            bottom = kt + MH;
+          } else if (k.mark) {
             html += '<button type="button" class="mn mmark" data-go="' + esc(t) + '" data-qa="' + esc(q.id) + '" data-mark="' + k.i + '" data-in="' + k.w + '" title="' + esc(k.mark.text) + '" style="left:' + kx + 'px;top:' + kt + 'px;width:' + MW + 'px;height:' + MH + 'px"><span>' + esc(short(k.mark.text, 40)) + '</span></button>';
             width = Math.max(width, kx + MW);
             bottom = kt + MH;
@@ -1648,7 +1899,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         const last = ys[ys.length - 1].y;
         paths += '<path d="M' + (x + BW) + ' ' + mid + ' H' + tx + (last > mid ? ' V' + (last - R) : '') + '"/>';
         for (const { y, k } of ys) {
-          paths += '<path' + (k.mark ? ' class="pm"' : '') + ' data-from="' + esc(q.id) + '" data-to="' + esc(k.mark ? 'm:' + q.id + ':' + k.w + ':' + k.i : 't:' + k.t) + '" d="' +
+          paths += '<path' + (k.mark || k.tk ? ' class="pm"' : '') + ' data-from="' + esc(q.id) + '" data-to="' + esc(k.tk ? 'k:' + q.id + ':' + k.i : k.mark ? 'm:' + q.id + ':' + k.w + ':' + k.i : 't:' + k.t) + '" d="' +
             (y > mid ? 'M' + tx + ' ' + (y - R) + ' Q' + tx + ' ' + y + ',' + (tx + R) + ' ' + y : 'M' + tx + ' ' + y) + ' H' + kx + '"/>';
         }
       });
@@ -1658,10 +1909,31 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     $('map-scroll').innerHTML = S.qas.length
       ? '<div class="mm" style="width:' + width + 'px;height:' + height + 'px"><svg width="' + width + '" height="' + height + '" aria-hidden="true">' + paths + '</svg>' + html + '</div>'
       : i18n('<p class="hint">还没有问题。</p>');
+    renderTicketSide();
     $('mapview').hidden = false;
+    if (Date.now() - lastSync > 60000) syncStatus(false); // 打开地图时，隔一分钟以上就去查一次
     renderBack();
     const cur = $('map-scroll').querySelector('.mblock.cur');
     if (cur) cur.scrollIntoView({ block: 'center', inline: 'center' });
+  }
+  // 地图右边：学习变成行动的地方。每个建过的工单一张小卡：编号（点开工单）、标题、从哪段话来的（点了回到那段）、哪个问题下面
+  function renderTicketSide() {
+    const side = $('map-side');
+    const all = [];
+    for (const qa of S.qas) arr(qa.tickets).forEach((m, i) => all.push({ qa, m, i }));
+    all.sort((x, y) => String(x.m.at).localeCompare(String(y.m.at)));
+    side.hidden = !all.length; // 还没有工单就不占地方
+    if (side.hidden) { side.innerHTML = ''; return; }
+    side.innerHTML = '<h2 class="ms-h">' + i18n('工单') + ' · ' + all.length + (SYNC() ? ' <button type="button" class="ms-sync" data-sync="1">' + (SYNCING ? i18n('正在查…') : i18n('刷新工单状态')) + '</button>' : '') + '</h2><p class="ms-sub">' + i18n('学习变成行动的地方') + '</p>' +
+      all.map(({ qa, m, i }) => {
+        const url = /^https?:\/\//.test(m.url || '') ? m.url : '';
+        const id = esc(m.note || '#');
+        const act = ACTIONS.find((a) => a.id === m.action);
+        return '<div class="tkc' + (m.closed ? ' closed' : '') + '"><span>' + (url ? '<a class="tkc-id" href="' + esc(url) + '" target="_blank" rel="noopener">' + id + '</a>' : '<span class="tkc-id">' + id + '</span>') + statusChip(m.status) + '</span>' +
+          (m.title ? '<div class="tkc-t">' + esc(m.title) + '</div>' : '') +
+          '<button type="button" class="tkc-q" data-go="' + esc(pageOf(qa)) + '" data-qa="' + esc(qa.id) + '" data-tk="' + i + '" title="' + esc(m.text) + '">' + i18n('「') + esc(short(plain(m.text), 90)) + i18n('」') + '</button>' +
+          '<div class="tkc-m">' + esc(short(qa.q, 60)) + (act ? ' · ' + esc(act.label) : '') + ' · ' + esc(String(m.at || '').slice(0, 10)) + '</div></div>';
+      }).join('');
   }
   const closeMap = () => { $('mapview').hidden = true; renderBack(); };
   // 标颜色：一排色块弹在小圆圈下面（下面放不下就放上面）
@@ -1742,12 +2014,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     } catch { toast(i18n('打不开这个文件。')); }
   }
   let toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, ms, url) {
     const el = $('toast');
     el.textContent = msg;
+    if (url && /^https?:\/\//.test(url)) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = ' ' + i18n('打开'); el.appendChild(a); }
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 3600);
+    toastTimer = setTimeout(() => { el.hidden = true; }, ms || 3600);
   }
 
   // ---------- 选中一段：加备注、标记 ----------
@@ -1805,6 +2078,18 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       });
     }
   }
+  // 评论：那一段话下面画一道虚线；还没写完的新评论也先画上，右边那张卡才有地方对齐
+  function applyComments(qa) {
+    const root = answerOf(qa);
+    if (!root) return;
+    const full = root.textContent;
+    const list = arr(qa.comments).map((m, i) => ({ m, i })).concat(S.cdraft && S.cdraft.qa === qa.id ? [{ m: S.cdraft.anchor, i: 'draft' }] : []);
+    for (const { m, i } of list) {
+      if (m.closed && !S.showClosed) continue;
+      const r = locate(full, m);
+      if (r) wrapRange(root, r[0], r[1], (svg) => { const el = svg ? document.createElementNS(SVG_NS, 'tspan') : document.createElement('mark'); el.setAttribute('class', 'cmt' + (m.closed ? ' closed' : '')); el.dataset.i = i; return el; });
+    }
+  }
   function applyAnchors(qa) {
     const root = answerOf(qa);
     if (!root) return;
@@ -1823,11 +2108,11 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!root || root !== at(r.endContainer)) return null;
     const qa = qaById(root.closest('.qa').dataset.qa);
     if (!sel.toString().trim() || !qa) return null;
-    return { qa, in: root.classList.contains('q') ? 'q' : 'a', start: textOffset(root, r.startContainer, r.startOffset), end: textOffset(root, r.endContainer, r.endOffset), full: root.textContent, rect: r.getBoundingClientRect() };
+    return { qa, text: sel.toString().trim(), in: root.classList.contains('q') ? 'q' : 'a', start: textOffset(root, r.startContainer, r.startOffset), end: textOffset(root, r.endContainer, r.endOffset), full: root.textContent, rect: r.getBoundingClientRect() };
   }
   function showBar(info, rect) {
     SB = info;
-    bar.innerHTML = (info.in === 'q' ? '' : i18n('<button type="button" data-sb="note">问 Claude</button>')) + (info.mark != null ? i18n('<button type="button" data-sb="unmark">取消标记</button>') : i18n('<button type="button" data-sb="mark">标记</button>'));
+    bar.innerHTML = (info.in === 'q' ? '' : i18n('<button type="button" data-sb="note">问 Claude</button>') + i18n('<button type="button" data-sb="comment">评论</button>')) + (info.mark != null ? i18n('<button type="button" data-sb="unmark">取消标记</button>') : i18n('<button type="button" data-sb="mark">标记</button>')) + (info.in === 'q' || info.mark != null ? '' : ACTIONS.filter((a) => a.for === 'passage').map((a) => '<button type="button" data-sb="act" data-act="' + esc(a.id) + '">' + esc(a.label) + '</button>').join(''));
     bar.hidden = false;
     const w = bar.offsetWidth;
     const h = bar.offsetHeight;
@@ -1875,12 +2160,193 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     renderStream();
     saveQA(qa);
   }
-  function barAction(act) {
+  // 选中的一段字交给登记的 passage 动作：先开一个对话框，让 AI 起草标题和描述，学习者改完再点创建。
+  // 发的是选中时看到的字（getSelection），不是按位置从整段文字里切的：那样段落、标题会连在一起，一步步的图里藏着的几页也会混进来
+  let TK = null; // 开着的这一个对话框：{ info, id, text, ac, dirty, busy }
+  new MutationObserver(() => { if ($('modal').hidden && TK) { TK.ac.abort(); TK = null; } }).observe($('modal'), { attributes: true, attributeFilter: ['hidden'] });
+  const firstSentence = (t) => String(t).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s|(?<=[。！？])/)[0].slice(0, 100);
+  function openTicket(info, id) {
+    const text = String(info.text || '').slice(0, 2000);
+    const act = ACTIONS.find((x) => x.id === id && x.for === 'passage');
+    if (!text || !act) return;
+    const [a, b] = trimRange(info.full, info.start, info.end);
+    TK = { qa: info.qa, id, text, anchor: { start: a, end: b, text: info.full.slice(a, b) }, ac: new AbortController(), dirty: false, busy: false };
+    $('modal-title').textContent = act.label;
+    $('modal-body').innerHTML = '<div class="tk-form"><blockquote class="tk-q">' + esc(text.slice(0, 400)) + (text.length > 400 ? '…' : '') + '</blockquote>' +
+      '<label class="tk-l">' + i18n('标题') + '<input id="tk-title" class="tk-in" maxlength="200"></label>' +
+      '<label class="tk-l">' + i18n('描述') + '<textarea id="tk-desc" class="tk-in" rows="11"></textarea></label>' +
+      '<div class="tk-dup" id="tk-dup" hidden></div><div class="tk-st" id="tk-st"></div><div class="tk-bt"><button type="button" class="btn" id="tk-cancel">' + i18n('取消') + '</button><button type="button" class="btn primary" id="tk-go">' + esc(act.label) + '</button></div></div>';
+    // 先放上选中的字当底稿，学习者马上就能改；AI 起草好了再换成它的（只要学习者还没动手改）
+    $('tk-title').value = firstSentence(text);
+    $('tk-desc').value = '> ' + text.replace(/\n/g, '\n> ');
+    // 这段字已经建过工单：提醒一下（不拦着，学习者可能就是要再建一张）
+    const dup = arr(info.qa.tickets).find((m) => m.start < b && m.end > a);
+    $('tk-st').textContent = i18n('正在让 AI 起草…');
+    if (dup) { $('tk-dup').hidden = false; $('tk-dup').textContent = i18n('这段已经建过工单：{note}。').replace('{note}', dup.note || dup.title || ''); }
+    for (const el of [$('tk-title'), $('tk-desc')]) el.addEventListener('input', () => { if (TK) TK.dirty = true; });
+    $('modal').hidden = false;
+    $('tk-title').focus();
+    const mine = TK;
+    fetch('api/draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: info.qa.id, action: id, passage: text }), signal: mine.ac.signal })
+      .then((r) => r.json().catch(() => ({})))
+      .then((j) => {
+        if (TK !== mine) return;
+        if (j && j.title && j.description) {
+          if (mine.dirty || mine.busy) $('tk-st').textContent = i18n('AI 起草好了，但你已经在改了，没有覆盖。');
+          else { $('tk-title').value = j.title; $('tk-desc').value = j.description; $('tk-st').textContent = i18n('AI 起草的，你可以改。'); }
+        } else $('tk-st').textContent = i18n('AI 没起草出来，先用你选的字，请自己改。');
+      })
+      .catch(() => { if (TK === mine && !mine.ac.signal.aborted) $('tk-st').textContent = i18n('AI 没起草出来，先用你选的字，请自己改。'); });
+  }
+  // 没做成：对话框还开着就写在里面；已经关了（点了创建又关掉），写在页面底下的提示里，不能让失败悄悄没了
+  function failTicket(t, msg) { if (TK === t) $('tk-st').textContent = msg; else toast(msg, 12000); }
+  async function createTicket() {
+    const t = TK;
+    if (!t || t.busy) return;
+    const title = $('tk-title').value.trim();
+    if (!title) { $('tk-title').focus(); return; }
+    t.busy = true;
+    $('tk-go').disabled = true;
+    $('tk-st').textContent = i18n('正在发出…');
+    const act = ACTIONS.find((x) => x.id === t.id);
+    try {
+      // 只说哪个问答、哪个动作、选中的字和位置、改过的标题和描述；问题、回答、页面由服务从存下的问答里取
+      const r = await fetch('api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qa: t.qa.id, action: t.id, passage: t.text, anchor: t.anchor, args: { title, description: $('tk-desc').value } }) });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.ok) {
+        // 服务已经把「哪一段建了工单」记在问答里；页面这份跟上，标记马上画出来
+        if (j.ticket) { t.qa.tickets = arr(t.qa.tickets).concat([j.ticket]); renderStream(); }
+        if (TK === t) $('modal').hidden = true;
+        toast((act ? act.label + i18n('：') : '') + String(j.note || 'OK'), 12000, j.url);
+        return;
+      }
+      failTicket(t, i18n('没做成：') + ((j && j.error) || ''));
+    } catch { failTicket(t, i18n('没做成：服务没有回应')); }
+    t.busy = false;
+    if (TK === t) $('tk-go').disabled = false;
+  }
+  // ---------- 把工单系统里的状态查回来 ----------
+  // 服务照 actions.json 里的 sync 命令去查，把状态写进问答里；这里把结果也放到页面上的工单里
+  let SYNCING = false;
+  let lastSync = 0;
+  async function syncStatus(manual) {
+    if (SYNCING || !SYNC()) return;
+    SYNCING = true;
+    let n = 0;
+    if (manual) renderStream(); // 自动查的时候不重画：别打断正在选字、写评论的人
+    try {
+      const r = await fetch('api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.ok) {
+        for (const g of arr(j.statuses)) for (const qa of S.qas) {
+          for (const t of arr(qa.tickets)) if (t.action === g.action && String(t.note || '').trim() === g.id && t.status !== g.status) { t.status = g.status; n++; }
+          for (const b of arr(qa.blocks)) if (b && b.t === 'plan' && b.action === g.action) {
+            if (String(b.parent || '').trim() === g.id && b.parentStatus !== g.status) { b.parentStatus = g.status; n++; }
+            for (const s of arr(b.steps)) if (s.ticket && String(s.ticket.note || '').trim() === g.id && s.ticket.status !== g.status) { s.ticket.status = g.status; n++; }
+          }
+        }
+        if (manual) toast(arr(j.errors).length ? i18n('没查成：') + arr(j.errors).map((e) => e.error).join('；') : n ? i18n('状态更新了 {n} 个。', { n }) : i18n('状态都是最新的。'), 6000);
+      } else if (manual) toast(i18n('没查成：') + ((j && j.error) || ''), 6000);
+    } catch { if (manual) toast(i18n('没做成：服务没有回应'), 6000); }
+    SYNCING = false;
+    lastSync = Date.now();
+    if (!manual && !n) return;
+    renderStream();
+    if (!$('mapview').hidden) { const sc = $('map-scroll'); const l = sc.scrollLeft; const tp = sc.scrollTop; openMap(); sc.scrollLeft = l; sc.scrollTop = tp; }
+  }
+  // ---------- 评论：选一段话，在右边灰色栏里写一句 ----------
+  function openComment(info) {
+    const [a, b] = trimRange(info.full, info.start, info.end);
+    if (b <= a) return;
+    S.cdraft = { qa: info.qa.id, anchor: { start: a, end: b, text: info.full.slice(a, b) } };
+    S.cedit = null;
+    S.ctext = '';
+    renderStream();
+    const el = $('cm-input');
+    if (el) el.focus({ preventScroll: true });
+  }
+  function saveComment() {
+    const body = String(S.ctext || '').trim();
+    if (S.cdraft) {
+      const qa = qaById(S.cdraft.qa);
+      const an = S.cdraft.anchor;
+      S.cdraft = null;
+      if (qa && body) { qa.comments = arr(qa.comments).concat([{ ...an, at: now(), body: body.slice(0, 4000) }]); saveQA(qa); }
+    } else if (S.cedit) {
+      const qa = qaById(S.cedit.qa);
+      const m = qa && arr(qa.comments)[S.cedit.i];
+      S.cedit = null;
+      if (m && body) { m.body = body.slice(0, 4000); saveQA(qa); }
+    }
+    S.ctext = '';
+    renderStream();
+  }
+  function cancelComment() { S.cdraft = null; S.cedit = null; S.ctext = ''; renderStream(); }
+  // 删除前先在单独的一张弹出卡里问一句；工单会说出它现在的状态
+  let CF = null;
+  function confirmDelete(kind, qa, i, m) {
+    if (TK) return;
+    CF = { kind, qa: qa.id, i };
+    const t = kind === 't';
+    $('modal-title').textContent = t ? i18n('删除这张工单小卡？') : i18n('删除这条评论？');
+    $('modal-body').innerHTML = '<div class="tk-form cf-form">' +
+      (t && m.status ? '<p class="cf-t">' + esc(i18n('工单现在是「{s}」。', { s: m.status })) + '</p>' : '') +
+      '<div class="tk-bt"><button type="button" class="btn" id="cf-no">' + i18n('不删') + '</button><button type="button" class="btn pri cf-del" id="cf-yes">' + i18n('确定删除') + '</button></div></div>';
+    $('modal').hidden = false;
+    $('cf-no').focus();
+  }
+  function doDelete() {
+    const c = CF; CF = null;
+    $('modal').hidden = true;
+    const qa = c && qaById(c.qa);
+    const key = c && (c.kind === 'c' ? 'comments' : 'tickets');
+    const list = qa && arr(qa[key]);
+    if (!list || !list[c.i]) return;
+    list.splice(c.i, 1);
+    if (key === 'comments' && S.cedit && S.cedit.qa === qa.id) { if (S.cedit.i === c.i) { S.cedit = null; S.ctext = ''; } else if (S.cedit.i > c.i) S.cedit.i--; }
+    if (!list.length) delete qa[key];
+    renderStream();
+    saveQA(qa);
+  }
+  // 卡片上的「关闭」「重新打开」「编辑」「删除」。删除要先在弹出卡里确认（工单会说出它现在的状态）
+  function cardAction(btn) {
+    const kind = btn.dataset.ck;
+    const qa = qaById(btn.dataset.cq);
+    const key = kind === 'c' ? 'comments' : 'tickets';
+    const i = +btn.dataset.ci;
+    const list = qa && arr(qa[key]);
+    const m = list && list[i];
+    if (!m) return;
+    const act = btn.dataset.cact;
+    if (act === 'del') {
+      confirmDelete(kind, qa, i, m);
+      return;
+    } else if (act === 'close') m.closed = now();
+    else if (act === 'reopen') delete m.closed;
+    else if (act === 'edit') { S.cedit = { qa: qa.id, i }; S.cdraft = null; S.ctext = m.body || ''; renderStream(); const el = $('cm-input'); if (el) el.focus({ preventScroll: true }); return; }
+    renderStream();
+    saveQA(qa);
+  }
+  // 建过工单的那一段：画一道线，点它打开工单
+  function applyTickets(qa) {
+    const root = answerOf(qa);
+    const list = arr(qa.tickets);
+    if (!root || !list.length) return;
+    const full = root.textContent;
+    list.forEach((m, i) => {
+      if (m.closed && !S.showClosed) return;
+      const r = locate(full, m);
+      if (r) wrapRange(root, r[0], r[1], (svg) => { const el = svg ? document.createElementNS(SVG_NS, 'tspan') : document.createElement('mark'); el.setAttribute('class', 'tk' + (m.closed ? ' closed' : '')); el.dataset.i = i; el.setAttribute('title', (m.note || '') + (m.title ? ' — ' + m.title : '')); return el; });
+    });
+  }
+  function barAction(act, id) {
     const info = SB;
     hideBar();
     window.getSelection().removeAllRanges();
     if (!info) return;
-    if (act === 'note') startNote(info);
+    if (act === 'act') openTicket(info, id);
+    else if (act === 'comment') openComment(info);
+    else if (act === 'note') startNote(info);
     else if (act === 'mark') addMark(info);
     else if (act === 'unmark') {
       const key = marksKey(info.in);
@@ -1891,7 +2357,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
   }
   bar.addEventListener('mousedown', (e) => e.preventDefault()); // 点工具条时别把选中的字弄丢
-  bar.addEventListener('click', (e) => { const b = e.target.closest('[data-sb]'); if (b) barAction(b.dataset.sb); });
+  bar.addEventListener('click', (e) => { const b = e.target.closest('[data-sb]'); if (b) barAction(b.dataset.sb, b.dataset.act); });
   document.addEventListener('mouseup', (e) => {
     if (bar.contains(e.target)) return;
     // 点的是一处标记：交给下面的 click 出「取消标记」，这里不检查选区，不然工具条一出来就被收回去
@@ -2118,7 +2584,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const gq = x.closest('[data-goqa]');
     if (gq) { const src = qaById(gq.dataset.goqa); if (src) navigate(pageOf(src), { qa: src.id }); return; }
     const go = x.closest('[data-go]');
-    if (go) { closeMap(); navigate(go.dataset.go, { qa: go.dataset.qa, mark: go.dataset.mark != null ? +go.dataset.mark : null, in: go.dataset.in }); return; }
+    if (go) { closeMap(); navigate(go.dataset.go, { qa: go.dataset.qa, mark: go.dataset.mark != null ? +go.dataset.mark : null, tk: go.dataset.tk != null ? +go.dataset.tk : null, in: go.dataset.in }); return; }
+    const pp = x.closest('[data-plpick]');
+    if (pp) { if (pp.checked) PL_OFF.delete(pp.dataset.plpick); else PL_OFF.add(pp.dataset.plpick); renderStream(); return; }
+    const pg = x.closest('[data-plgo]');
+    if (pg) { runPlan(pg.dataset.plgo); return; }
+    const nx = x.closest('[data-nx]');
+    if (nx) { if (!x.closest('a')) runNext(nx.dataset.nx); return; }
     const s = x.closest('[data-starter]');
     if (s) { ask(arr(TOPIC.starters)[+s.dataset.starter]); return; }
     const f = x.closest('[data-file]');
@@ -2126,6 +2598,26 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const back = x.closest('[data-back]');
     if (back) { navigate(parentOf(back.dataset.back), { note: back.dataset.back }); return; }
     if (x.closest('[data-cancel]')) { delete S.inputs[S.draft && S.draft.t]; dropDraft(); return; }
+    const ca = x.closest('[data-cact]');
+    if (ca) { cardAction(ca); return; }
+    if (x.closest('[data-csave]')) { saveComment(); return; }
+    if (x.closest('[data-ccancel]')) { cancelComment(); return; }
+    if (x.closest('[data-sync]')) { syncStatus(true); return; }
+    if (x.closest('[data-cshow]')) { S.showClosed = !S.showClosed; renderStream(); return; }
+    const ccard = x.closest('#rail .ccard');
+    if (ccard) {
+      if (x.closest('textarea') || !window.getSelection().isCollapsed) return;
+      const mk = document.querySelector('#qa-' + CSS.escape(ccard.dataset.cqa) + ' .a .cmt[data-i="' + ccard.dataset.ci + '"]');
+      if (mk) { mk.scrollIntoView({ block: 'center' }); const f = mk.namespaceURI === SVG_NS ? mk.closest('.view-fig') : mk; if (f) { f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); } }
+      return;
+    }
+    const tcard = x.closest('#rail .tcard');
+    if (tcard) {
+      if (x.closest('a') || !window.getSelection().isCollapsed) return;
+      const mk = document.querySelector('#qa-' + CSS.escape(tcard.dataset.tqa) + ' .a .tk[data-i="' + tcard.dataset.ti + '"]');
+      if (mk) { mk.scrollIntoView({ block: 'center' }); const f = mk.namespaceURI === SVG_NS ? mk.closest('.view-fig') : mk; if (f) { f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); } }
+      return;
+    }
     const card = x.closest('#rail .card');
     if (card) {
       const t = card.dataset.t;
@@ -2138,6 +2630,23 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!window.getSelection().isCollapsed) return;
     const cm = x.closest('#main .cm');
     if (cm) { if (S.draft && S.draft.t !== cm.dataset.t) dropDraft(); activate(cm.dataset.t); return; }
+    const cmt = x.closest('#main .cmt');
+    if (cmt && !cmt.closest('.hl') && window.getSelection().isCollapsed) {
+      const cc = document.querySelector('#rail .ccard[data-cqa="' + CSS.escape(cmt.closest('.qa').dataset.qa) + '"][data-ci="' + cmt.dataset.i + '"]');
+      if (cc) { cc.scrollIntoView({ block: 'nearest' }); cc.classList.remove('flash'); void cc.offsetWidth; cc.classList.add('flash'); const ta = cc.querySelector('textarea'); if (ta) ta.focus({ preventScroll: true }); }
+      return;
+    }
+    const tk = x.closest('#main .tk');
+    // 标记（.hl）里面的建过工单的线：点它还是取消标记；工单的链接在地图右边那一栏里
+    if (tk && !tk.closest('.hl') && window.getSelection().isCollapsed) {
+      const qa = qaById(tk.closest('.qa').dataset.qa);
+      const m = qa && arr(qa.tickets)[+tk.dataset.i];
+      // 点那一道线：右边的工单小卡闪一下，编号在小卡上；窄屏小卡在回答下面，滚过去
+      const tc = qa && document.querySelector('#rail .tcard[data-tqa="' + CSS.escape(qa.id) + '"][data-ti="' + tk.dataset.i + '"]');
+      if (tc) { tc.scrollIntoView({ block: 'nearest' }); tc.classList.remove('flash'); void tc.offsetWidth; tc.classList.add('flash'); }
+      else if (m) toast(m.note || m.title || '', 6000);
+      return;
+    }
     const mk = x.closest('#main .hl');
     if (mk) {
       const qa = qaById(mk.closest('.qa').dataset.qa);
@@ -2148,6 +2657,38 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       return;
     }
     if (x.closest('#stream')) { if (!dropDraft()) activate(null); }
+  });
+  // 鼠标放到小卡（工单、评论）上，原文里那一段亮起来；放到那一段上，小卡亮起来
+  const linkSel = '#rail .tcard, #rail .ccard, #main .tk, #main .cmt';
+  const clearHot = () => document.querySelectorAll('#stream .hot').forEach((el) => el.classList.remove('hot'));
+  function hotLink(el) {
+    clearHot();
+    const card = el.closest('#rail .tcard, #rail .ccard');
+    const mk = el.closest('#main .tk, #main .cmt');
+    let cls; let qid; let i; let c; let ms;
+    if (card) {
+      const tk = card.classList.contains('tcard');
+      cls = tk ? 'tk' : 'cmt'; qid = tk ? card.dataset.tqa : card.dataset.cqa; i = tk ? card.dataset.ti : card.dataset.ci; c = card;
+      ms = document.querySelectorAll('#qa-' + CSS.escape(qid) + ' .a .' + cls + '[data-i="' + i + '"]');
+    } else if (mk) {
+      cls = mk.classList.contains('tk') ? 'tk' : 'cmt'; qid = mk.closest('.qa').dataset.qa; i = mk.dataset.i; ms = [mk];
+      c = document.querySelector('#rail ' + (cls === 'tk' ? '.tcard[data-tqa="' : '.ccard[data-cqa="') + CSS.escape(qid) + '"][' + (cls === 'tk' ? 'data-ti' : 'data-ci') + '="' + i + '"]');
+    } else return;
+    if (c) c.classList.add('hot');
+    ms.forEach((m) => m.classList.add('hot'));
+  }
+  $('stream').addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest(linkSel); if (el) hotLink(el); });
+  $('stream').addEventListener('mouseout', (e) => {
+    const from = e.target.closest && e.target.closest(linkSel);
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(linkSel);
+    if (from && !(to && (to === from || to.closest('#rail .tcard, #rail .ccard') === from))) clearHot();
+  });
+  // 评论输入框：回车保存（Shift+回车换行），Esc 不写了
+  $('stream').addEventListener('input', (e) => { if (e.target.id === 'cm-input') S.ctext = e.target.value; });
+  $('stream').addEventListener('keydown', (e) => {
+    if (e.target.id !== 'cm-input') return;
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); S.ctext = e.target.value; saveComment(); }
+    else if (e.key === 'Escape') { e.preventDefault(); cancelComment(); }
   });
   $('stream').addEventListener('keydown', (e) => {
     const el = e.target.closest && e.target.closest('.card-input');
@@ -2170,6 +2711,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 返回：开着地图就先关上地图；不然退回上一步
   $('btn-back').addEventListener('click', goBack);
   $('map-close').addEventListener('click', closeMap);
+  $('modal-body').addEventListener('click', (e) => { if (e.target.closest('#cf-yes')) doDelete(); else if (e.target.closest('#cf-no')) { CF = null; $('modal').hidden = true; } else if (e.target.closest('#tk-go')) createTicket(); else if (e.target.closest('#tk-cancel')) $('modal').hidden = true; });
+  $('modal-body').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.closest('#tk-desc, #tk-title')) { e.preventDefault(); createTicket(); } });
   $('modal-close').addEventListener('click', () => { $('modal').hidden = true; });
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) $('modal').hidden = true; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').hidden = true; hideBar(); closeColorPop(); closeMap(); } });
@@ -2198,7 +2741,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         if (S.pending) return;
         S.qas = s.docs.map((d) => d.data()).filter((q) => q && q.id);
         if (S.draft && S.draft.retell && pageQAs(S.draft.t).length) S.draft = null;
-        if (first) { first = false; show({ qa: hashParam('q') || undefined, fig: hashParam('i') || undefined }); askFromHome(); } else renderStream();
+        if (first) { first = false; show({ qa: hashParam('q') || undefined, fig: hashParam('i') || undefined }); askFromHome(); syncStatus(false); } else renderStream();
       });
     }
     renderComposer();

@@ -6,6 +6,7 @@
 |---|---|---|
 | `profile.json` | 学习者（可选） | `{"learner": "学习者是谁、喜欢怎么学"}`，新开的项目都带上这段；没有就用默认的 |
 | `settings.json` | 学习者（可选） | `{"lang": "en"}`：界面和回答用的语言，`zh-CN`（默认）或 `en`，环境变量 `VIBE_LEARNING_LANG` 优先。`{"readAnywhere": true}`：页面上的 AI 能读这台电脑上所有的文件。不写的话，只读得到项目自己的文件夹和 `sources` 里写的路径 |
+| `actions.json` | 学习者（可选） | 回答后面「接下来」里能点的动作（记到自己的看板之类）。格式和三种运行方式见 `actions.mjs` 开头，Multica 的例子在 `examples/`。没有这个文件就没有动作，「接下来」只剩接着问 |
 | `server.log` | 服务 | 日志 |
 | `<slug>/topic.json` | 首页开项目时服务写，后台开题再补全 | 项目名、学习者、资料在哪、底稿、起步问题 |
 | `<slug>/data/qa/<id>.json` | 页面写 | 一次问答 |
@@ -64,7 +65,14 @@
   "color": "red",                      // 可选，只在带 anchor 或 retell 的那个问答上：学习者给这一页（这条备注）标的颜色，red、pink、coral、orange、brown、sand、lime、green、mint、teal、cyan、sky、indigo、violet、purple、magenta、gray、slate 之一
   "blocks": [                          // 回答本身：text、view、saved，格式见 answer-spec.md。课程的笔记里还有 img、fold 和一步一张图的 steps，见下面
     { "t": "text", "md": "……" },
-    { "t": "view", "kind": "flow", "…": "…" }
+    { "t": "view", "kind": "flow", "…": "…" },
+    { "t": "next", "items": [ /* 回答最后的「接下来」，最多 3 项，第一项是推荐的 */
+      { "kind": "ask", "label": "按钮上的字", "q": "点了就替他问出去的话" },
+      { "kind": "action", "label": "按钮上的字", "action": "actions.json 里的 id", "args": { "title": "…" },
+        "done": { "at": "点了、做成的时间", "note": "动作回的话", "url": "动作回的链接，可以没有" } }  /* done 是做成以后页面加的 */
+    ] },
+    { "t": "plan", "action": "登记成 for: plan 的动作 id", "goal": "做完要达到什么", "parent": "建好后写上：父工单编号",
+      "steps": [ { "title": "一步", "check": "做到什么算完成", "ticket": { "at": "建好的时间", "note": "工单编号", "url": "链接，可以没有" } } ] }  /* 回答里「拆成几步」，ticket 和 parent 是建好以后服务加的 */
   ],
   "interrupted": true,                 // 可选：回答中途断了，存下的是收到的部分
   "marks": [                           // 可选：学习者在这个回答里标黄的地方
@@ -72,9 +80,17 @@
   ],
   "qmarks": [                          // 可选：学习者在自己的问题里标黄的地方，位置算在问题文字 q 里
     { "start": 0, "end": 4, "text": "标记的原文" }
+  ],
+  "tickets": [                         // 可选：学习者从这个回答里选了一段字、交给 passage 动作建成工单的记录，服务加的
+    { "start": 12, "end": 40, "text": "选中的原文", "at": "建好的时间", "action": "动作 id", "title": "标题", "note": "工单编号", "url": "链接，可以没有", "closed": false, "status": "工单系统里的状态", "statusAt": "查到的时间" }  // 位置同 marks；页面在那一段画线，课页右边栏和地图右边列成小卡；closed 是学习者关闭了这张小卡（只影响页面）；status、statusAt 是动作登记了 sync 以后查回来的，plan 块上同样有 parentStatus 和每一步 ticket.status
+  ],
+  "comments": [                        // 可选：学习者在课页右边栏里写的评论，页面自己存
+    { "start": 12, "end": 40, "text": "选中的原文", "at": "写的时间", "body": "评论的话", "closed": false }  // 位置同 marks
   ]
 }
 ```
+
+每次交给 passage 动作（成了或没成）在 `<项目>/data/action-log.jsonl` 里追加一行 JSON：`{ at, action, qa, ok, dry, title, passage（前 300 字）, note, url 或 error }`。
 
 `blocks` 里复述页上 AI 画的图（`kind: "draw"`），学习者点了「收进思维模型」，会多一个 `"kept": "<收进来的时间>"`，首页的「思维模型」一栏就列这些图；再点一下取消，字段删掉。
 
