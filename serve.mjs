@@ -552,13 +552,13 @@ async function syncStatus(req, res, dir, slug) {
     }
     // 写回：只改状态变了的；重新读一遍再写，别盖掉页面这期间存的别的东西
     const at = new Date().toISOString();
-    const has = (aid, id) => got.find((g) => g.action === aid && g.id === id);
+    const has = (aid, id) => (typeof id === 'string' ? got.find((g) => g.action === aid && g.id === id.trim()) : undefined);
     for (const f of files) {
       const cur = readJson(f);
       if (!cur) continue;
       let changed = false;
       const set = (o, key, g) => { if (g && o[key] !== g.status) { o[key] = g.status; o[key + 'At'] = at; changed = true; } };
-      for (const t of Array.isArray(cur.tickets) ? cur.tickets : []) set(t, 'status', has(t.action, t.note));
+      for (const t of Array.isArray(cur.tickets) ? cur.tickets : []) if (t && typeof t === 'object') set(t, 'status', has(t.action, t.note));
       for (const b of Array.isArray(cur.blocks) ? cur.blocks : []) if (b?.t === 'plan') {
         set(b, 'parentStatus', typeof b.parent === 'string' ? has(b.action, b.parent) : null);
         for (const s of Array.isArray(b.steps) ? b.steps : []) if (s?.ticket) set(s.ticket, 'status', has(b.action, s.ticket.note));

@@ -2225,17 +2225,17 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   async function syncStatus(manual) {
     if (SYNCING || !SYNC()) return;
     SYNCING = true;
-    renderStream();
+    let n = 0;
+    if (manual) renderStream(); // 自动查的时候不重画：别打断正在选字、写评论的人
     try {
       const r = await fetch('api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const j = await r.json().catch(() => ({}));
       if (j && j.ok) {
-        let n = 0;
         for (const g of arr(j.statuses)) for (const qa of S.qas) {
-          for (const t of arr(qa.tickets)) if (t.action === g.action && t.note === g.id && t.status !== g.status) { t.status = g.status; n++; }
+          for (const t of arr(qa.tickets)) if (t.action === g.action && String(t.note || '').trim() === g.id && t.status !== g.status) { t.status = g.status; n++; }
           for (const b of arr(qa.blocks)) if (b && b.t === 'plan' && b.action === g.action) {
-            if (b.parent === g.id && b.parentStatus !== g.status) { b.parentStatus = g.status; n++; }
-            for (const s of arr(b.steps)) if (s.ticket && s.ticket.note === g.id && s.ticket.status !== g.status) { s.ticket.status = g.status; n++; }
+            if (String(b.parent || '').trim() === g.id && b.parentStatus !== g.status) { b.parentStatus = g.status; n++; }
+            for (const s of arr(b.steps)) if (s.ticket && String(s.ticket.note || '').trim() === g.id && s.ticket.status !== g.status) { s.ticket.status = g.status; n++; }
           }
         }
         if (manual) toast(arr(j.errors).length ? i18n('没查成：') + arr(j.errors).map((e) => e.error).join('；') : n ? i18n('状态更新了 {n} 个。', { n }) : i18n('状态都是最新的。'), 6000);
@@ -2243,6 +2243,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     } catch { if (manual) toast(i18n('没做成：服务没有回应'), 6000); }
     SYNCING = false;
     lastSync = Date.now();
+    if (!manual && !n) return;
     renderStream();
     if (!$('mapview').hidden) { const sc = $('map-scroll'); const l = sc.scrollLeft; const tp = sc.scrollTop; openMap(); sc.scrollLeft = l; sc.scrollTop = tp; }
   }
@@ -2290,6 +2291,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (cardArm !== k) { cardArm = k; btn.classList.add('arm'); btn.textContent = i18n('再点一下删除'); cardArmTimer = setTimeout(() => { cardArm = null; renderStream(); }, 4000); return; }
       cardArm = null;
       list.splice(i, 1);
+      if (key === 'comments' && S.cedit && S.cedit.qa === qa.id) { if (S.cedit.i === i) { S.cedit = null; S.ctext = ''; } else if (S.cedit.i > i) S.cedit.i--; }
       if (!list.length) delete qa[key];
     } else if (act === 'close') m.closed = now();
     else if (act === 'reopen') delete m.closed;
