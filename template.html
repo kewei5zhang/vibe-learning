@@ -285,7 +285,7 @@ tspan.cm.on { fill: var(--accent); }
 .cdel { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-3); font-size: 12px; }
 .cdel:hover, .cdel.arm { color: var(--r-contrast); }
 .cdel.arm { font-weight: 600; }
-.cf-t { margin: 10px 0 0; color: var(--ink-2); line-height: 1.6; }
+.cf-t { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
 .cf-del { color: var(--r-contrast); border-color: var(--r-contrast); }
 .card .cdel { visibility: hidden; }
 .card:hover .cdel, .card.on .cdel, .card .cdel.arm, .card .cdel:focus-visible { visibility: visible; }
@@ -560,6 +560,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .shot img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border: 1px solid var(--rule); border-radius: 8px; background: var(--code-bg); cursor: zoom-in; }
 .shot figcaption { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
 .modal-body img.zoom { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; }
+.modal-box:has(.cf-form) { width: min(340px, 100%); }
+.modal-box:has(.cf-form) .modal-head { border-bottom: 0; padding-bottom: 0; }
+.modal-box:has(.cf-form) .modal-body { padding-top: 6px; }
+.cf-form .tk-bt { margin-top: 12px; }
 .modal-box:has(img.zoom) { width: min(1200px, 100%); }
 .fold { border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
 .fold > summary { padding: 8px 12px; cursor: pointer; font-size: 14px; color: var(--ink-2); list-style-position: inside; }
@@ -2285,8 +2289,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     CF = { kind, qa: qa.id, i };
     const t = kind === 't';
     $('modal-title').textContent = t ? i18n('删除这张工单小卡？') : i18n('删除这条评论？');
-    $('modal-body').innerHTML = '<div class="tk-form"><blockquote class="tk-q">' + esc(String(t ? (m.title || m.text || '') : (m.body || '')).slice(0, 600)) + '</blockquote>' +
-      (t ? '<p class="cf-t">' + (m.status ? i18n('这张工单在工单系统里现在是「{s}」。', { s: m.status }) : '') + i18n('只去掉这一页上的记录，工单系统里的工单还在。') + '</p>' : '') +
+    $('modal-body').innerHTML = '<div class="tk-form cf-form">' +
+      (t && m.status ? '<p class="cf-t">' + esc(i18n('工单现在是「{s}」。', { s: m.status })) + '</p>' : '') +
       '<div class="tk-bt"><button type="button" class="btn" id="cf-no">' + i18n('不删') + '</button><button type="button" class="btn pri cf-del" id="cf-yes">' + i18n('确定删除') + '</button></div></div>';
     $('modal').hidden = false;
     $('cf-no').focus();
