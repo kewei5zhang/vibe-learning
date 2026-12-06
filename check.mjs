@@ -555,6 +555,100 @@ const runner = `<script>
       const mk = sample().querySelector('mark.tk, tspan.tk');
       if (!mk) out.push({ where: '选段动作', kind: '建过工单的那一段没画标记', detail: '' });
       else if (!/MUL-9/.test(mk.getAttribute('title') || '')) out.push({ where: '选段动作', kind: '标记上没写工单编号', detail: mk.getAttribute('title') });
+      // 右边灰色栏里有工单小卡（像 Notion 的评论）：编号是链接、对齐那一段、点小卡闪那一段、点那道线闪小卡
+      const tcard = document.querySelector('#rail .tcard[data-tqa="zz-check"]');
+      if (!tcard) out.push({ where: '工单小卡', kind: '右边灰色栏里没有工单小卡', detail: '' });
+      else {
+        const a = tcard.querySelector('a.tc-id');
+        if (!a || a.getAttribute('href') !== 'https://board.example/MUL-9' || a.target !== '_blank') out.push({ where: '工单小卡', kind: '小卡上的编号不是指向工单的链接', detail: a ? a.outerHTML : '' });
+        if (!/Edited title/.test(tcard.textContent)) out.push({ where: '工单小卡', kind: '小卡上没有标题', detail: '' });
+        if (mk && wide()) {
+          // 对齐那一段；上面已经有别的卡片压着这个位置时，紧接在它下面（和备注卡片一样往下排）
+          const tr = tcard.getBoundingClientRect();
+          const above = [...document.querySelectorAll('#rail .card')].filter((c) => c !== tcard && c.getBoundingClientRect().top < tr.top).map((c) => c.getBoundingClientRect().bottom);
+          const prev = above.length ? Math.max(...above) : -Infinity;
+          const mt = mk.getBoundingClientRect().top;
+          const ok = prev > mt - 8 ? tr.top - prev >= 0 && tr.top - prev < 40 : Math.abs(tr.top - mt) < 60;
+          if (!ok) out.push({ where: '工单小卡', kind: '小卡没对齐建过工单的那一段（或没紧接在上一张卡片下面）', detail: Math.round(tr.top) + ' vs 那一段 ' + Math.round(mt) + '，上一张卡片底 ' + Math.round(prev) });
+        }
+        if (cardsOverlap()) out.push({ where: '工单小卡', kind: '工单小卡和别的卡片叠在一起', detail: '' });
+        // 鼠标放到小卡上：那一段亮起来；放到那一段上：小卡亮起来；移开都灭
+        tcard.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        if (!mk || !mk.classList.contains('hot')) out.push({ where: '工单小卡', kind: '鼠标放到小卡上，原文里那一段没亮起来', detail: '' });
+        tcard.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+        if (mk && (mk.classList.contains('hot') || tcard.classList.contains('hot'))) out.push({ where: '工单小卡', kind: '鼠标移开了，高亮没灭', detail: '' });
+        if (mk) mk.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        if (!tcard.classList.contains('hot')) out.push({ where: '工单小卡', kind: '鼠标放到那一段上，右边的小卡没亮起来', detail: '' });
+        if (mk) mk.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+        tcard.click();
+        if (!mk || !mk.classList.contains('flash')) out.push({ where: '工单小卡', kind: '点小卡没闪出那一段话', detail: '' });
+        mk && mk.classList.remove('flash');
+        mk && mk.click();
+        if (!tcard.classList.contains('flash')) out.push({ where: '工单小卡', kind: '点那道线，右边的小卡没闪', detail: '' });
+      }
+      selectText(sample().querySelector('.a-text'), 6, 12);
+    },
+    () => {
+      // 评论：选一段话 -> 「评论」-> 右边灰色栏出输入框 -> 回车保存；能编辑、关闭、重新打开、删除（点两下）
+      const bar = document.getElementById('selbar');
+      const cb = !bar.hidden && bar.querySelector('[data-sb="comment"]');
+      if (!cb) { out.push({ where: '评论', kind: '选中回答里的字后，工具条上没有「评论」', detail: 'hidden=' + bar.hidden + ' html=' + bar.innerHTML.slice(0, 160) + ' sel=' + getSelection().toString().slice(0, 40) }); return; }
+      cb.click();
+      const input = document.getElementById('cm-input');
+      if (!input || document.activeElement !== input) { out.push({ where: '评论', kind: '点「评论」后右边没出输入框、或输入框没聚焦', detail: '' }); return; }
+      const card = () => document.querySelector('#rail .ccard[data-cqa="zz-check"]:not([data-ci="draft"])');
+      const type = (v) => { const el = document.getElementById('cm-input'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); return el; };
+      const enter = (el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      // 空的不存；Esc 不写了
+      type('   ');
+      enter(document.getElementById('cm-input'));
+      if (card() || document.getElementById('cm-input')) out.push({ where: '评论', kind: '空评论不该存下来', detail: '' });
+      return;
+    },
+    () => {
+      // 上一步空评论收掉了；再选一次，这回写真的
+      selectText(sample().querySelector('.a-text'), 6, 12);
+    },
+    () => {
+      const bar = document.getElementById('selbar');
+      const cb = !bar.hidden && bar.querySelector('[data-sb="comment"]');
+      if (!cb) { out.push({ where: '评论', kind: '再选一次没出「评论」', detail: '' }); return; }
+      cb.click();
+      const type = (v) => { const el = document.getElementById('cm-input'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); return el; };
+      const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const card = () => document.querySelector('#rail .ccard[data-cqa="zz-check"]:not([data-ci="draft"])');
+      const btn = (a) => card() && card().querySelector('[data-cact="' + a + '"]');
+      const pa = () => document.querySelector('#main .cmt:not([data-i="draft"])');
+      if (!document.querySelector('#main .cmt[data-i="draft"]')) out.push({ where: '评论', kind: '还没写完的评论，原文里那一段没有标出来', detail: '' });
+      key(type('My comment'), 'Enter');
+      if (!card() || !/My comment/.test(card().textContent) || document.getElementById('cm-input')) { out.push({ where: '评论', kind: '回车后评论没存成一张卡片', detail: '' }); return; }
+      if (!pa()) out.push({ where: '评论', kind: '存下的评论，原文里那一段没画线', detail: '' });
+      // 鼠标放到评论卡上，那一段亮；移开灭
+      card().dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      if (!pa() || !pa().classList.contains('hot')) out.push({ where: '评论', kind: '鼠标放到评论上，原文那一段没亮', detail: '' });
+      card().dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+      if (pa() && pa().classList.contains('hot')) out.push({ where: '评论', kind: '鼠标移开了，评论的高亮没灭', detail: '' });
+      // 编辑
+      btn('edit').click();
+      const el = document.getElementById('cm-input');
+      if (!el || el.value !== 'My comment') { out.push({ where: '评论', kind: '点「编辑」后输入框里不是原来的话', detail: el ? el.value : '' }); return; }
+      key(type('Edited comment'), 'Enter');
+      if (!card() || !/Edited comment/.test(card().textContent)) out.push({ where: '评论', kind: '编辑后没存下新的话', detail: '' });
+      // 关闭：卡片和线都收起来，底下出「看已关闭的」；点开能看到、能重新打开
+      btn('close').click();
+      if (card() || pa()) out.push({ where: '评论', kind: '关闭后，评论的卡片或画线还在', detail: '' });
+      const tg = document.querySelector('#rail .cl-toggle');
+      if (!tg || !/1/.test(tg.textContent)) { out.push({ where: '评论', kind: '关闭后，页面底下没有「看已关闭的（1）」', detail: tg ? tg.textContent : '' }); return; }
+      tg.click();
+      if (!card() || !card().classList.contains('closed') || !btn('reopen')) { out.push({ where: '评论', kind: '点「看已关闭的」后，关掉的评论没出来', detail: '' }); return; }
+      btn('reopen').click();
+      if (!card() || card().classList.contains('closed')) out.push({ where: '评论', kind: '重新打开后，评论还是关闭的样子', detail: '' });
+      document.querySelector('#rail .cl-toggle') && document.querySelector('#rail .cl-toggle').click();
+      // 删除：要点两下，第一下只是按钮变字
+      btn('del').click();
+      if (!card()) out.push({ where: '评论', kind: '删除点一下就删了，应该要点两下', detail: '' });
+      document.querySelector('#rail .ccard [data-cact="del"]').click();
+      if (card() || pa()) out.push({ where: '评论', kind: '点两下删除后，评论的卡片或画线还在', detail: '' });
       selectText(question(), 6, 9);
     },
     () => {
@@ -591,6 +685,24 @@ const runner = `<script>
       // 这次跳转多记了一步，退回来，后面「返回」的检查才对得上
       const bk = document.getElementById('btn-back');
       if (bk && !bk.disabled) bk.click();
+    },
+    () => {
+      // 工单小卡：关闭（收起，底下能找回）、重新打开、删除（点两下；只去掉这一页上的记录）
+      const tcard = () => document.querySelector('#rail .tcard[data-tqa="zz-check"]');
+      const tb = (a) => tcard() && tcard().querySelector('[data-cact="' + a + '"]');
+      if (!tcard() || !tb('close') || !tb('del')) { out.push({ where: '工单小卡', kind: '工单小卡上没有「关闭」「删除」', detail: '' }); return; }
+      tb('close').click();
+      if (tcard() || document.querySelector('#main .tk')) out.push({ where: '工单小卡', kind: '关闭后，工单小卡或原文里的线还在', detail: '' });
+      const tg = document.querySelector('#rail .cl-toggle');
+      if (!tg) { out.push({ where: '工单小卡', kind: '关闭后没有「看已关闭的」', detail: '' }); return; }
+      tg.click();
+      if (!tcard() || !tcard().classList.contains('closed') || !tb('reopen')) { out.push({ where: '工单小卡', kind: '点「看已关闭的」后，关掉的工单小卡没出来', detail: '' }); return; }
+      tb('reopen').click();
+      if (!tcard() || tcard().classList.contains('closed') || document.querySelector('#rail .cl-toggle')) out.push({ where: '工单小卡', kind: '重新打开后，工单小卡还是关闭的样子（或「看已关闭的」还在）', detail: '' });
+      tb('del').click();
+      if (!tcard()) out.push({ where: '工单小卡', kind: '删除点一下就删了，应该要点两下', detail: '' });
+      tb('del').click();
+      if (tcard() || document.querySelector('#main .tk')) out.push({ where: '工单小卡', kind: '点两下删除后，工单小卡或线还在', detail: '' });
     },
     () => { document.getElementById('btn-map').click(); },
     () => {
@@ -833,7 +945,7 @@ let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
   let dom = '';
   try {
-    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=40000', '--dump-dom', 'file://' + file],
+    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=60000', '--dump-dom', 'file://' + file],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
   } catch (e) {
     console.error(`${label}：Chrome 没跑完（${e.message.split('\n')[0]}）`);
@@ -850,5 +962,5 @@ for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000
   console.log(`${label}（${size.replace(',', '×')}）：${uniq.length} 处问题`);
   for (const x of uniq) console.log(`- [${x.where}] ${x.kind}${x.detail ? '：' + x.detail : ''}`);
 }
-fs.rmSync(tmp, { recursive: true, force: true });
+if (!process.env.VL_KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.error('kept', tmp);
 process.exit(total ? 1 : 0);

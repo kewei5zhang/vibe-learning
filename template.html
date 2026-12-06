@@ -111,7 +111,7 @@ a { color: var(--accent); }
 /* 三栏：左边留白、问答、备注栏。左右两栏一样宽，问答就在窗口正中；窗口不够宽时左边先让出来，备注栏至少 280 */
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 780px) minmax(280px, 1fr); column-gap: 24px; align-items: start; padding: 0 20px; zoom: var(--z); }
 /* 这一页没有备注时，不给备注栏留位置，问答就在窗口正中（窗口不宽时也不靠左挤着） */
-@media (min-width: 900px) { .view:not(:has(.rail .card)) .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 780px) minmax(0, 1fr); } }
+@media (min-width: 900px) { .view:not(:has(.rail .card, .rail .cl-toggle)) .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 780px) minmax(0, 1fr); } }
 .grid > .main, .grid > .composer-in { grid-column: 2; }
 .grid > .rail { grid-column: 3; }
 #stream { padding-top: 28px; padding-bottom: 40px; }
@@ -157,6 +157,7 @@ button.trail-i:hover { color: var(--accent); }
   .grid > .main, .grid > .composer-in, .grid > .rail { grid-column: 1; grid-row: auto; }
   .rail { position: static; display: flex; flex-direction: column; gap: 10px; }
   .rail .card { position: static; width: auto; }
+  .cl-toggle { position: static; text-align: left; }
 }
 
 /* ---------- 问答 ---------- */
@@ -215,6 +216,27 @@ button.trail-i:hover { color: var(--accent); }
 /* ---------- 选中一段：问 Claude、标记 ---------- */
 mark.tk { background: transparent; color: inherit; border-bottom: 2px solid var(--accent); cursor: pointer; }
 tspan.tk { text-decoration: underline; text-decoration-color: var(--accent); cursor: pointer; }
+mark.cmt { background: transparent; color: inherit; border-bottom: 2px dotted var(--marker-ink, var(--ink-3)); cursor: pointer; }
+tspan.cmt { text-decoration: underline dotted; cursor: pointer; }
+mark.cmt.hot { background: color-mix(in srgb, var(--marker) 55%, transparent); }
+tspan.cmt.hot { fill: var(--r-causes); font-weight: 700; }
+mark.tk.closed, mark.cmt.closed, .card.closed { opacity: .55; }
+.ccard { cursor: default; border-left: 3px solid var(--marker); display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; }
+.ccard.hot { box-shadow: 0 0 0 1px var(--marker-ink, var(--accent)), var(--shadow); }
+.cm-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.5; }
+.tc-act { display: flex; gap: 10px; }
+.tc-act:not(.on) { visibility: hidden; }
+.card:hover .tc-act, .card.hot .tc-act, .tc-act:focus-within { visibility: visible; }
+.cl-toggle { position: absolute; left: 0; border: 0; background: none; padding: 4px 2px; font-size: 12.5px; color: var(--ink-3); cursor: pointer; }
+.cl-toggle:hover { color: var(--accent); }
+mark.tk.hot { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+tspan.tk.hot { fill: var(--accent); font-weight: 700; }
+.tcard.hot { box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.tcard { cursor: default; border-left: 3px solid var(--accent); display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; }
+.tc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tc-id { font-weight: 700; font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }
+.tc-m { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.tc-t { font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .tk-form { display: flex; flex-direction: column; gap: 10px; }
 .tk-q { margin: 0; padding: 6px 12px; border-left: 3px solid var(--rule); color: var(--ink-2); font-size: 13.5px; max-height: 5.5em; overflow: auto; white-space: pre-wrap; }
 .tk-l { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
@@ -1439,6 +1461,39 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 删掉一条备注的按钮。正在回答的那条不给删
   const delHTML = (t, sep) => (S.pending && notePages(t).includes(S.pending.t) ? '' : (sep || '') + '<button type="button" class="cdel' + (delArm === t ? ' arm' : '') + '" data-del="' + esc(t) + '">' + delLabel(t) + '</button>');
   // 侧栏的一张备注卡片：引用的那段、这条备注里的问答、追问框
+  // 右边灰色栏里的小卡（像 Notion 的评论）：工单和评论都对齐到那一段话，鼠标放上去那一段亮起来。
+  // 每张卡都能「关闭」（收起来，页面底下点「看已关闭的」能找回、重新打开）和「删除」（点两下才删）。删工单只是把这一页上的记录和标记去掉，工单系统里的工单还在
+  let cardArm = null; // 点过一下「删除」、等着确定的是哪一张卡
+  let cardArmTimer = 0;
+  const closedOf = (q) => arr(q.tickets).filter((m) => m.closed).length + arr(q.comments).filter((m) => m.closed).length;
+  const cardActs = (kind, q, i, m, edit) => '<div class="tc-act">' +
+    (kind === 'c' && !m.closed ? '<button type="button" class="cdel" data-cact="edit" data-ck="c" data-cq="' + esc(q.id) + '" data-ci="' + i + '">' + i18n('编辑') + '</button>' : '') +
+    '<button type="button" class="cdel" data-cact="' + (m.closed ? 'reopen' : 'close') + '" data-ck="' + kind + '" data-cq="' + esc(q.id) + '" data-ci="' + i + '">' + (m.closed ? i18n('重新打开') : i18n('关闭')) + '</button>' +
+    '<button type="button" class="cdel' + (cardArm === kind + q.id + i ? ' arm' : '') + '" data-cact="del" data-ck="' + kind + '" data-cq="' + esc(q.id) + '" data-ci="' + i + '"' + (kind === 't' ? ' title="' + esc(i18n('只去掉这一页上的记录，工单系统里的工单还在')) + '"' : '') + '>' + (cardArm === kind + q.id + i ? i18n('再点一下删除') : i18n('删除')) + '</button></div>';
+  function ticketCardHTML(q, m, i) {
+    if (m.closed && !S.showClosed) return '';
+    const url = /^https?:\/\//.test(m.url || '') ? m.url : '';
+    const id = esc(m.note || '#');
+    const act = ACTIONS.find((a) => a.id === m.action);
+    return '<div class="card tcard' + (m.closed ? ' closed' : '') + '" data-tqa="' + esc(q.id) + '" data-ti="' + i + '">' +
+      '<div class="tc-top">' + (url ? '<a class="tc-id" href="' + esc(url) + '" target="_blank" rel="noopener">' + id + '</a>' : '<span class="tc-id">' + id + '</span>') + '<span class="tc-m">' + (act ? esc(act.label) + ' · ' : '') + esc(String(m.at || '').slice(0, 10)) + '</span></div>' +
+      (m.title ? '<div class="tc-t">' + esc(m.title) + '</div>' : '') + cardActs('t', q, i, m) + '</div>';
+  }
+  // 评论：学习者自己在一段话上写的话，不问 AI。新写的、正在改的那张里是输入框
+  function commentCardHTML(q, m, i) {
+    if (m && m.closed && !S.showClosed) return '';
+    const editing = m ? S.cedit && S.cedit.qa === q.id && S.cedit.i === i : true;
+    const ci = m ? i : 'draft';
+    return '<div class="card ccard' + (m && m.closed ? ' closed' : '') + '" data-cqa="' + esc(q.id) + '" data-ci="' + ci + '">' + (editing
+      ? '<textarea id="cm-input" class="tk-in" rows="3" placeholder="' + esc(i18n('写评论…')) + '">' + esc(S.ctext || '') + '</textarea><div class="tc-act on"><button type="button" class="cdel" data-csave="1">' + i18n('保存') + '</button><button type="button" class="cdel" data-ccancel="1">' + i18n('取消') + '</button></div>'
+      : '<div class="cm-body">' + esc(m.body) + '</div><div class="tc-top"><span class="tc-m">' + esc(String(m.at || '').slice(0, 10)) + '</span></div>' + cardActs('c', q, i, m)) + '</div>';
+  }
+  const commentCards = (qs) => qs.flatMap((q) => arr(q.comments).map((m, i) => commentCardHTML(q, m, i)).concat(S.cdraft && S.cdraft.qa === q.id ? [commentCardHTML(q, null, 0)] : [])).join('');
+  const railTail = (qs) => {
+    const n = qs.reduce((a, q) => a + closedOf(q), 0);
+    if (!n) S.showClosed = false; // 没有关闭的了，「看已关闭的」也就回到没开
+    return n ? '<button type="button" class="cl-toggle" data-cshow="1">' + (S.showClosed ? i18n('收起已关闭的') : i18n('看已关闭的（{n}）', { n })) + '</button>' : '';
+  };
   function cardHTML(n) {
     const qs = pageQAs(n.t);
     const pend = S.pending && S.pending.t === n.t;
@@ -1478,6 +1533,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const top = box.scrollTop;
     const atBottom = box.scrollHeight - top - box.clientHeight < 80;
     const focused = document.activeElement && document.activeElement.classList.contains('card-input') ? document.activeElement.dataset.t : null;
+    const cfocus = !!(document.activeElement && document.activeElement.id === 'cm-input');
     const qs = pageQAs(t);
     let main = t === RT ? retellsHTML() : (t ? headHTML(t) : '') + streamHTML(t, qs);
     if (!main) main = emptyHTML();
@@ -1486,7 +1542,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const oldToc = document.querySelector('#stream .toc');
     const tocTop = oldToc ? oldToc.scrollTop : 0;
     $('stream').innerHTML = (S.qas.length ? i18n('<nav class="toc" aria-label="目录">') + tocHTML() + '</nav>' : '') +
-      '<div class="main" id="main">' + (trail ? i18n('<nav class="trail inline" aria-label="这一页是怎么来的">') + trail + '</nav>' : '') + main + i18n('</div><aside class="rail" id="rail" aria-label="备注">') + notes.map(cardHTML).join('') + '</aside>';
+      '<div class="main" id="main">' + (trail ? i18n('<nav class="trail inline" aria-label="这一页是怎么来的">') + trail + '</nav>' : '') + main + i18n('</div><aside class="rail" id="rail" aria-label="备注">') + notes.map(cardHTML).join('') + (t === RT ? '' : qs.flatMap((q) => arr(q.tickets).map((m, i) => ticketCardHTML(q, m, i))).join('') + commentCards(qs) + railTail(qs)) + '</aside>';
     // 目录重画后停在原来滚到的地方；换了页才把这一页滚进视野
     const toc = document.querySelector('#stream .toc');
     if (toc) {
@@ -1500,8 +1556,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     fixDrawings($('stream'));
     linkTimes($('stream'));
     applySteps($('stream'));
-    for (const qa of qs) { applyMarks(qa); applyTickets(qa); applyAnchors(qa); }
+    for (const qa of qs) { applyMarks(qa); applyTickets(qa); applyComments(qa); applyAnchors(qa); }
     document.querySelectorAll('.card-input').forEach((el) => { if (el.value) fit(el, 120); });
+    if (cfocus) { const el = $('cm-input'); if (el) { el.focus({ preventScroll: true }); el.selectionStart = el.selectionEnd = el.value.length; } }
     if (focused) { const el = document.querySelector('.card-input[data-t="' + CSS.escape(focused) + '"]'); if (el) el.focus({ preventScroll: true }); }
     ro.disconnect();
     ro.observe($('main'));
@@ -1540,12 +1597,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!rail || !main) return;
     const cards = [...rail.querySelectorAll('.card')];
     for (const c of cards) { const b = c.querySelector('.card-body'); if (b) b.classList.toggle('clip', b.scrollHeight > b.clientHeight + 2); }
-    if (!cards.length || getComputedStyle(cards[0]).position !== 'absolute') { rail.style.minHeight = ''; return; }
+    if (!cards.length || getComputedStyle(cards[0]).position !== 'absolute') { rail.style.minHeight = ''; const tg0 = rail.querySelector('.cl-toggle'); if (tg0) tg0.style.top = ''; return; }
     const base = rail.getBoundingClientRect().top;
     // 宽窗口里问答区是放大的（见 --z）：量出来的位置是放大后的，卡片的 top 要按没放大的写
     const z = rail.currentCSSZoom || 1;
     const items = cards.map((c) => {
-      const a = main.querySelector('.cm[data-t="' + CSS.escape(c.dataset.t) + '"]') || main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.qa) + '"]');
+      const a = c.dataset.cqa ? main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.cqa) + '"] .cmt[data-i="' + CSS.escape(c.dataset.ci) + '"]') || main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.cqa) + '"]') : c.dataset.tqa ? main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.tqa) + '"] .tk[data-i="' + CSS.escape(c.dataset.ti) + '"]') || main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.tqa) + '"]') : main.querySelector('.cm[data-t="' + CSS.escape(c.dataset.t) + '"]') || main.querySelector('.qa[data-qa="' + CSS.escape(c.dataset.qa) + '"]');
       return { c, want: a ? (a.getBoundingClientRect().top - base) / z - 8 : 0, h: c.offsetHeight };
     }).sort((x, y) => x.want - y.want);
     const pos = items.map((x) => x.want);
@@ -1554,7 +1611,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     for (let i = 0; i < items.length; i++) pos[i] = Math.max(pos[i], i ? pos[i - 1] + items[i - 1].h + GAP : 0);
     items.forEach((x, i) => { x.c.style.top = Math.round(pos[i]) + 'px'; });
     const last = items.length - 1;
-    rail.style.minHeight = Math.ceil(pos[last] + items[last].h + 24) + 'px';
+    const tg = rail.querySelector('.cl-toggle');
+    if (tg) tg.style.top = Math.ceil(pos[last] + items[last].h + 10) + 'px';
+    rail.style.minHeight = Math.ceil(pos[last] + items[last].h + 24 + (tg ? 32 : 0)) + 'px';
   }
   function activate(t) {
     S.active = t || null;
@@ -2000,6 +2059,18 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       });
     }
   }
+  // 评论：那一段话下面画一道虚线；还没写完的新评论也先画上，右边那张卡才有地方对齐
+  function applyComments(qa) {
+    const root = answerOf(qa);
+    if (!root) return;
+    const full = root.textContent;
+    const list = arr(qa.comments).map((m, i) => ({ m, i })).concat(S.cdraft && S.cdraft.qa === qa.id ? [{ m: S.cdraft.anchor, i: 'draft' }] : []);
+    for (const { m, i } of list) {
+      if (m.closed && !S.showClosed) continue;
+      const r = locate(full, m);
+      if (r) wrapRange(root, r[0], r[1], (svg) => { const el = svg ? document.createElementNS(SVG_NS, 'tspan') : document.createElement('mark'); el.setAttribute('class', 'cmt' + (m.closed ? ' closed' : '')); el.dataset.i = i; return el; });
+    }
+  }
   function applyAnchors(qa) {
     const root = answerOf(qa);
     if (!root) return;
@@ -2022,7 +2093,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   function showBar(info, rect) {
     SB = info;
-    bar.innerHTML = (info.in === 'q' ? '' : i18n('<button type="button" data-sb="note">问 Claude</button>')) + (info.mark != null ? i18n('<button type="button" data-sb="unmark">取消标记</button>') : i18n('<button type="button" data-sb="mark">标记</button>')) + (info.in === 'q' || info.mark != null ? '' : ACTIONS.filter((a) => a.for === 'passage').map((a) => '<button type="button" data-sb="act" data-act="' + esc(a.id) + '">' + esc(a.label) + '</button>').join(''));
+    bar.innerHTML = (info.in === 'q' ? '' : i18n('<button type="button" data-sb="note">问 Claude</button>') + i18n('<button type="button" data-sb="comment">评论</button>')) + (info.mark != null ? i18n('<button type="button" data-sb="unmark">取消标记</button>') : i18n('<button type="button" data-sb="mark">标记</button>')) + (info.in === 'q' || info.mark != null ? '' : ACTIONS.filter((a) => a.for === 'passage').map((a) => '<button type="button" data-sb="act" data-act="' + esc(a.id) + '">' + esc(a.label) + '</button>').join(''));
     bar.hidden = false;
     const w = bar.offsetWidth;
     const h = bar.offsetHeight;
@@ -2135,6 +2206,57 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     t.busy = false;
     if (TK === t) $('tk-go').disabled = false;
   }
+  // ---------- 评论：选一段话，在右边灰色栏里写一句 ----------
+  function openComment(info) {
+    const [a, b] = trimRange(info.full, info.start, info.end);
+    if (b <= a) return;
+    S.cdraft = { qa: info.qa.id, anchor: { start: a, end: b, text: info.full.slice(a, b) } };
+    S.cedit = null;
+    S.ctext = '';
+    renderStream();
+    const el = $('cm-input');
+    if (el) el.focus({ preventScroll: true });
+  }
+  function saveComment() {
+    const body = String(S.ctext || '').trim();
+    if (S.cdraft) {
+      const qa = qaById(S.cdraft.qa);
+      const an = S.cdraft.anchor;
+      S.cdraft = null;
+      if (qa && body) { qa.comments = arr(qa.comments).concat([{ ...an, at: now(), body: body.slice(0, 4000) }]); saveQA(qa); }
+    } else if (S.cedit) {
+      const qa = qaById(S.cedit.qa);
+      const m = qa && arr(qa.comments)[S.cedit.i];
+      S.cedit = null;
+      if (m && body) { m.body = body.slice(0, 4000); saveQA(qa); }
+    }
+    S.ctext = '';
+    renderStream();
+  }
+  function cancelComment() { S.cdraft = null; S.cedit = null; S.ctext = ''; renderStream(); }
+  // 卡片上的「关闭」「重新打开」「编辑」「删除」。删除要点两下（第一下按钮变成「再点一下删除」，几秒不点就恢复）
+  function cardAction(btn) {
+    const kind = btn.dataset.ck;
+    const qa = qaById(btn.dataset.cq);
+    const key = kind === 'c' ? 'comments' : 'tickets';
+    const i = +btn.dataset.ci;
+    const list = qa && arr(qa[key]);
+    const m = list && list[i];
+    if (!m) return;
+    const act = btn.dataset.cact;
+    if (act === 'del') {
+      const k = kind + qa.id + i;
+      clearTimeout(cardArmTimer);
+      if (cardArm !== k) { cardArm = k; btn.classList.add('arm'); btn.textContent = i18n('再点一下删除'); cardArmTimer = setTimeout(() => { cardArm = null; renderStream(); }, 4000); return; }
+      cardArm = null;
+      list.splice(i, 1);
+      if (!list.length) delete qa[key];
+    } else if (act === 'close') m.closed = now();
+    else if (act === 'reopen') delete m.closed;
+    else if (act === 'edit') { S.cedit = { qa: qa.id, i }; S.cdraft = null; S.ctext = m.body || ''; renderStream(); const el = $('cm-input'); if (el) el.focus({ preventScroll: true }); return; }
+    renderStream();
+    saveQA(qa);
+  }
   // 建过工单的那一段：画一道线，点它打开工单
   function applyTickets(qa) {
     const root = answerOf(qa);
@@ -2142,8 +2264,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!root || !list.length) return;
     const full = root.textContent;
     list.forEach((m, i) => {
+      if (m.closed && !S.showClosed) return;
       const r = locate(full, m);
-      if (r) wrapRange(root, r[0], r[1], (svg) => { const el = svg ? document.createElementNS(SVG_NS, 'tspan') : document.createElement('mark'); el.setAttribute('class', 'tk'); el.dataset.i = i; el.setAttribute('title', (m.note || '') + (m.title ? ' — ' + m.title : '')); return el; });
+      if (r) wrapRange(root, r[0], r[1], (svg) => { const el = svg ? document.createElementNS(SVG_NS, 'tspan') : document.createElement('mark'); el.setAttribute('class', 'tk' + (m.closed ? ' closed' : '')); el.dataset.i = i; el.setAttribute('title', (m.note || '') + (m.title ? ' — ' + m.title : '')); return el; });
     });
   }
   function barAction(act, id) {
@@ -2152,6 +2275,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     window.getSelection().removeAllRanges();
     if (!info) return;
     if (act === 'act') openTicket(info, id);
+    else if (act === 'comment') openComment(info);
     else if (act === 'note') startNote(info);
     else if (act === 'mark') addMark(info);
     else if (act === 'unmark') {
@@ -2404,6 +2528,25 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const back = x.closest('[data-back]');
     if (back) { navigate(parentOf(back.dataset.back), { note: back.dataset.back }); return; }
     if (x.closest('[data-cancel]')) { delete S.inputs[S.draft && S.draft.t]; dropDraft(); return; }
+    const ca = x.closest('[data-cact]');
+    if (ca) { cardAction(ca); return; }
+    if (x.closest('[data-csave]')) { saveComment(); return; }
+    if (x.closest('[data-ccancel]')) { cancelComment(); return; }
+    if (x.closest('[data-cshow]')) { S.showClosed = !S.showClosed; renderStream(); return; }
+    const ccard = x.closest('#rail .ccard');
+    if (ccard) {
+      if (x.closest('textarea') || !window.getSelection().isCollapsed) return;
+      const mk = document.querySelector('#qa-' + CSS.escape(ccard.dataset.cqa) + ' .a .cmt[data-i="' + ccard.dataset.ci + '"]');
+      if (mk) { mk.scrollIntoView({ block: 'center' }); const f = mk.namespaceURI === SVG_NS ? mk.closest('.view-fig') : mk; if (f) { f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); } }
+      return;
+    }
+    const tcard = x.closest('#rail .tcard');
+    if (tcard) {
+      if (x.closest('a') || !window.getSelection().isCollapsed) return;
+      const mk = document.querySelector('#qa-' + CSS.escape(tcard.dataset.tqa) + ' .a .tk[data-i="' + tcard.dataset.ti + '"]');
+      if (mk) { mk.scrollIntoView({ block: 'center' }); const f = mk.namespaceURI === SVG_NS ? mk.closest('.view-fig') : mk; if (f) { f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); } }
+      return;
+    }
     const card = x.closest('#rail .card');
     if (card) {
       const t = card.dataset.t;
@@ -2416,12 +2559,21 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!window.getSelection().isCollapsed) return;
     const cm = x.closest('#main .cm');
     if (cm) { if (S.draft && S.draft.t !== cm.dataset.t) dropDraft(); activate(cm.dataset.t); return; }
+    const cmt = x.closest('#main .cmt');
+    if (cmt && !cmt.closest('.hl') && window.getSelection().isCollapsed) {
+      const cc = document.querySelector('#rail .ccard[data-cqa="' + CSS.escape(cmt.closest('.qa').dataset.qa) + '"][data-ci="' + cmt.dataset.i + '"]');
+      if (cc) { cc.scrollIntoView({ block: 'nearest' }); cc.classList.remove('flash'); void cc.offsetWidth; cc.classList.add('flash'); const ta = cc.querySelector('textarea'); if (ta) ta.focus({ preventScroll: true }); }
+      return;
+    }
     const tk = x.closest('#main .tk');
     // 标记（.hl）里面的建过工单的线：点它还是取消标记；工单的链接在地图右边那一栏里
     if (tk && !tk.closest('.hl') && window.getSelection().isCollapsed) {
       const qa = qaById(tk.closest('.qa').dataset.qa);
       const m = qa && arr(qa.tickets)[+tk.dataset.i];
-      if (m && /^https?:\/\//.test(m.url || '')) window.open(m.url, '_blank', 'noopener'); else if (m) toast(m.note || m.title || '', 6000);
+      // 点那一道线：右边的工单小卡闪一下，编号在小卡上；窄屏小卡在回答下面，滚过去
+      const tc = qa && document.querySelector('#rail .tcard[data-tqa="' + CSS.escape(qa.id) + '"][data-ti="' + tk.dataset.i + '"]');
+      if (tc) { tc.scrollIntoView({ block: 'nearest' }); tc.classList.remove('flash'); void tc.offsetWidth; tc.classList.add('flash'); }
+      else if (m) toast(m.note || m.title || '', 6000);
       return;
     }
     const mk = x.closest('#main .hl');
@@ -2434,6 +2586,38 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       return;
     }
     if (x.closest('#stream')) { if (!dropDraft()) activate(null); }
+  });
+  // 鼠标放到小卡（工单、评论）上，原文里那一段亮起来；放到那一段上，小卡亮起来
+  const linkSel = '#rail .tcard, #rail .ccard, #main .tk, #main .cmt';
+  const clearHot = () => document.querySelectorAll('#stream .hot').forEach((el) => el.classList.remove('hot'));
+  function hotLink(el) {
+    clearHot();
+    const card = el.closest('#rail .tcard, #rail .ccard');
+    const mk = el.closest('#main .tk, #main .cmt');
+    let cls; let qid; let i; let c; let ms;
+    if (card) {
+      const tk = card.classList.contains('tcard');
+      cls = tk ? 'tk' : 'cmt'; qid = tk ? card.dataset.tqa : card.dataset.cqa; i = tk ? card.dataset.ti : card.dataset.ci; c = card;
+      ms = document.querySelectorAll('#qa-' + CSS.escape(qid) + ' .a .' + cls + '[data-i="' + i + '"]');
+    } else if (mk) {
+      cls = mk.classList.contains('tk') ? 'tk' : 'cmt'; qid = mk.closest('.qa').dataset.qa; i = mk.dataset.i; ms = [mk];
+      c = document.querySelector('#rail ' + (cls === 'tk' ? '.tcard[data-tqa="' : '.ccard[data-cqa="') + CSS.escape(qid) + '"][' + (cls === 'tk' ? 'data-ti' : 'data-ci') + '="' + i + '"]');
+    } else return;
+    if (c) c.classList.add('hot');
+    ms.forEach((m) => m.classList.add('hot'));
+  }
+  $('stream').addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest(linkSel); if (el) hotLink(el); });
+  $('stream').addEventListener('mouseout', (e) => {
+    const from = e.target.closest && e.target.closest(linkSel);
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(linkSel);
+    if (from && !(to && (to === from || to.closest('#rail .tcard, #rail .ccard') === from))) clearHot();
+  });
+  // 评论输入框：回车保存（Shift+回车换行），Esc 不写了
+  $('stream').addEventListener('input', (e) => { if (e.target.id === 'cm-input') S.ctext = e.target.value; });
+  $('stream').addEventListener('keydown', (e) => {
+    if (e.target.id !== 'cm-input') return;
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); S.ctext = e.target.value; saveComment(); }
+    else if (e.key === 'Escape') { e.preventDefault(); cancelComment(); }
   });
   $('stream').addEventListener('keydown', (e) => {
     const el = e.target.closest && e.target.closest('.card-input');
