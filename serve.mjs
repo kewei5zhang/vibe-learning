@@ -447,6 +447,10 @@ function rev(dir) {
 }
 
 // ---------- 提问：交给本机的 AI，一行一行流回页面 ----------
+// 一次回答最长跑多久（环境变量 VIBE_LEARNING_ASK_LIMIT_SEC 可改，默认 15 分钟）；ping 多久一次
+const ASK_LIMIT_MS = Math.min(Number(process.env.VIBE_LEARNING_ASK_LIMIT_SEC) > 0 ? Number(process.env.VIBE_LEARNING_ASK_LIMIT_SEC) : 900, 2147483) * 1000; // setTimeout 最多约 24 天，再大会立刻触发
+// VIBE_LEARNING_ASK_PING_MS=0：不发 ping（和以前的版本一样，只用来测页面对没有 ping 的服务也行）
+const ASK_PING_MS = process.env.VIBE_LEARNING_ASK_PING_MS === '0' ? 0 : Number(process.env.VIBE_LEARNING_ASK_PING_MS) > 0 ? Number(process.env.VIBE_LEARNING_ASK_PING_MS) : 15000;
 async function ask(req, res, dir) {
   const body = await readBody(req, res);
   if (body === undefined) return;
@@ -457,6 +461,12 @@ async function ask(req, res, dir) {
 
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
   const send = (o) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(o) + '\n'); };
+  const t0 = Date.now();
+  const note = (what) => console.log(`${new Date().toISOString()} ask ${what} after ${Math.round((Date.now() - t0) / 1000)}s`);
+  // 一开始、之后每 15 秒写一行 ping：页面靠它知道服务还活着（查资料、想很久的时候没有别的字出来），也让响应头马上发出去
+  // 第一行还带上「多久没动静就算断了」（ping 间隔的 4 倍），页面照这个等
+  if (ASK_PING_MS) send({ ping: true, stall: ASK_PING_MS * 4 });
+  const beat = ASK_PING_MS ? setInterval(() => send({ ping: true }), ASK_PING_MS) : 0;
   const run = runAgent({
     prompt: flatten(turns),
     cwd: dir,
@@ -465,10 +475,18 @@ async function ask(req, res, dir) {
     // 它去查资料了：告诉页面在查什么；之前说的话作废，回答以查完之后的为准
     onStatus: (s) => send({ status: s, reset: true }),
   });
-  // 学习者点了「停止」或关了页面
-  res.on('close', () => run.kill());
+  let finished = false;
+  let timedOut = false;
+  // 一次回答最长跑这么久，到了就停掉，别让一个卡住的 claude 一直占着
+  const limit = setTimeout(() => { if (!finished) { timedOut = true; note(`stopped: reached the ${Math.round(ASK_LIMIT_MS / 1000)}s limit`); run.kill(); } }, ASK_LIMIT_MS);
+  // 学习者点了「停止」或关了页面（或者连接断了）
+  res.on('close', () => { if (!finished) { note('cancelled: connection closed'); run.kill(); } });
   const r = await run.done;
+  finished = true;
+  clearInterval(beat);
+  clearTimeout(limit);
   if (res.destroyed || res.writableEnded) return;
+  if (timedOut) return res.end(JSON.stringify({ error: 'timeout', message: `stopped after ${Math.round(ASK_LIMIT_MS / 1000)}s`, text: r.text }) + '\n');
   res.end(JSON.stringify(r.error ? { error: r.error, message: r.message, text: r.text } : { done: true, text: r.text, model: r.model }) + '\n');
 }
 

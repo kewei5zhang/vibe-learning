@@ -19,7 +19,7 @@
 - **装**：`install.sh` 把这个文件夹放到 `~/.claude/skills/vibe-learning/`（它本身就是一个 Claude Code skill，`SKILL.md` 在根目录），没有合适的 Node 就下载一份放进 `~/.vibe-learning/_node/`，再运行 `setup.mjs`：做 Mac 图标、桌面放快捷方式、打开首页。再运行一次 `install.sh` 就是更新。
 - **打开**：点「Vibe Learning」图标，或者 `node serve.mjs`，两者一样：服务没开就在后台开起来，再在浏览器里打开首页 `http://127.0.0.1:4178/`。服务一直开到关机。在 Claude Code 里打 `/vibe-learning` 也行（照 `SKILL.md` 打开图标）。
 - **开新项目**：首页写一句话 → `POST /api/new` 建好 `<项目>/topic.json`（带 `preparing`）→ 页面跳到 `/<项目>/?ask=<原话>`，自己开始回答这句话。同时服务在后台（`prepareTopic`）照 `topic-spec.md` 让 AI 起标题、写底稿、找资料、想几个接着问的问题，写回 `topic.json`；页面发现它变了，不刷新就换上新标题。
-- **提问**：`template.html` 里的 `buildPrompt()` 把材料拼成一条消息：学习者是谁、项目、资料在哪、底稿、`answer-spec.md` 全文、这一页是怎么一路长出来的、这一页最近 5 个问答、是不是在备注卡片里问的、问题本身。发到 `api/ask`，服务用 `runAgent()` 起 `claude -p`（Opus，思考力度 high）。回答是一行一个 JSON（文字块、图块），服务边收边转给页面，页面边收边画，写完存成 `data/qa/<id>.json`。
+- **提问**：`template.html` 里的 `buildPrompt()` 把材料拼成一条消息：学习者是谁、项目、资料在哪、底稿、`answer-spec.md` 全文、这一页是怎么一路长出来的、这一页最近 5 个问答、是不是在备注卡片里问的、问题本身。发到 `api/ask`，服务用 `runAgent()` 起 `claude -p`（Opus，思考力度 high）。回答是一行一个 JSON（文字块、图块），服务边收边转给页面，页面边收边画，写完存成 `data/qa/<id>.json`。 `api/ask` 回的是一行一行的 JSON：开头和之后每 15 秒一行 `{"ping":true}`（第一行带 `stall`：页面多久没收到任何东西就算连接断了，默认 60 秒；页面只在见过 ping 之后才盯：旧服务不发 ping，想很久不出声是正常的；显示「连接断了」，问题留在输入框；`VIBE_LEARNING_ASK_PING_MS=0` 关掉 ping，只用来测），`delta`、`status`，最后一行 `done` 或 `error`。一次回答最长跑 15 分钟（环境变量 `VIBE_LEARNING_ASK_LIMIT_SEC`），到了就停掉并回 `error: timeout`；连接断了或到上限，服务日志里写一行 `ask cancelled: connection closed after Ns` / `ask stopped: reached the Ns limit`。
 - **AI 能碰什么**：能上网查；默认只读得到这个项目的文件夹和 `sources` 里写的路径（数据目录的 `settings.json` 里 `readAnywhere: true` 时整台电脑都读得到）；只能往项目的 `files/` 里写；不能运行命令。见 `serve.mjs` 的 `CLAUDE_TOOLS`。
 - **页面自己更新**：开着的页面每两秒问一次 `api/rev`。`template.html`、`home.html`、`answer-spec.md` 改了就刷新；`topic.json` 变了就重新取项目信息。
 
@@ -38,6 +38,7 @@
 | `actions.mjs` | 回答后面「接下来」里的动作：读学习者数据目录的 `actions.json`、运行（command、file、webhook 三种）、写进回答格式的那一段。格式写在文件开头 |
 | `examples/` | 动作的例子：`actions.multica.json`、`multica-passage.mjs`（把选中的一段字建成一个 Multica 工单，带上问题、回答、课的地址）和 `multica-plan.mjs`（把「拆成几步」建成 Multica 的父工单加分阶段的子工单，项目和标签在 `run.env` 里设，`VL_DRY_RUN=1` 只说不建） |
 | `check-actions.mjs` | `node check-actions.mjs`：查 `actions.json` 的读取、动作的运行、`/api/act` 认不认没登记的东西（另起一个服务，端口 4189） |
+| `check-ask.mjs` | `node check-ask.mjs`：查提问这条线（另起一个服务，端口 4188，假的 `claude`）：`api/ask` 的 ping、一次回答的时间上限、断开和到上限在日志里写一行、页面在服务冻住后显示「连接断了」（要 Chrome，用它的调试接口） |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
 | `home.html` | 首页：开新项目、学过的项目、收进来的思维模型 |

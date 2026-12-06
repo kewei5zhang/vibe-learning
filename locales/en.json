@@ -52,6 +52,8 @@
     "Claude Code 没有登录。在终端运行 claude 登录一次，再回来问。": "Claude Code is not logged in. Run claude in a terminal to log in, then ask again.",
     "这次带的材料太长了。换个更具体的问题试试。": "Too much material was sent this time. Try a more specific question.",
     "连不上 Claude。先看看终端里的 Claude Code 能不能用；上网要开代理的话，打开代理再问一次。": "Cannot reach Claude. Check that Claude Code works in a terminal; if you need a proxy, turn it on and ask again.",
+    "连接断了：很久没有收到任何回应，这次提问没有得到回答。你的问题还留在输入框里，再发送一次就行。": "Connection lost: nothing came back for a long time, so this question got no answer. Your question is still in the box; send it again.",
+    "这次回答花的时间太长，服务把它停掉了。换个更具体的问题，或者再问一次。": "This answer took too long and the service stopped it. Try a more specific question, or ask again.",
     "连接中断了。再问一次试试。": "The connection dropped. Try asking again.",
     "相关": "related",
     "（": " (",
