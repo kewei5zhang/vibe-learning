@@ -119,6 +119,7 @@ esac
   const calls = fs.readFileSync(log, 'utf8');
   eq('项目名换成 ID、子工单带 --parent 和 --stage', [/--project 11111111-1111-1111-1111-111111111111/.test(calls), /issue create --title S2 .*--parent uuid-1 --stage 3/.test(calls), /--status backlog/.test(calls), /--assignee/.test(calls)], [true, true, true, false]);
   eq('标签按名字换成 ID 加上', /issue label add uuid-2 l1/.test(calls), true);
+  eq('先报告、再加标签：停在加标签这一步，建好的工单也已经写出去了', await (async () => { fs.writeFileSync(log, ''); fs.writeFileSync(path.join(bin, 'multica-hang'), ''); const hang = path.join(root, 'bin2'); fs.mkdirSync(hang); fs.writeFileSync(path.join(hang, 'multica'), fs.readFileSync(path.join(bin, 'multica'), 'utf8').replace('"issue label") if', '"issue label") sleep 5; if'), { mode: 0o755 }); const o = await new Promise((resolve) => { const c = spawn(process.execPath, [ex], { env: { ...process.env, PATH: hang + path.delimiter + process.env.PATH, VL_MULTICA_LABELS: 'infra' }, detached: true }); let t = ''; c.stdout.on('data', (d) => { t += d; }); c.stdin.end(JSON.stringify({ context: {}, plan: { goal: 'G', parent: '', steps: [step(0)] } })); setTimeout(() => { try { process.kill(-c.pid, 'SIGKILL'); } catch {} resolve(t); }, 1500); }); return o.trim().split('\n').map((l) => JSON.parse(l).parent); })(), ['INFR-1']);
   const last = r.lines.at(-1).note;
   eq('找不到的标签、加不上的标签都说出来，工单照建', [/labels not found: ghost/.test(last), /could not add labels: INFR-1: cleanup/.test(last), r.code], [true, true, 0]);
   fs.writeFileSync(log, '');

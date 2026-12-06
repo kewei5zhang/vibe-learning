@@ -1311,7 +1311,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       // 接下来只在这一页最后一个回答上放；拆成几步一旦建过工单，就一直留着（链接和没建的步骤还要用）
       const notLast = !last || last.id !== qa.id;
       if (b.t === 'next' && (inRetell || notLast)) return '';
-      if (b.t === 'plan' && (inRetell || (notLast && !arr(b.steps).some((st) => st.ticket)))) return '';
+      if (b.t === 'plan' && (inRetell || (notLast && !b.parent && !arr(b.steps).some((st) => st.ticket)))) return '';
       let h = blockHTML(b, qa.id + ':' + i);
       if (b.t === 'view' && b.kind === 'steps') h = keySteps(h, qa.id + ':' + i);
       if (!inRetell || i >= arr(qa.blocks).length || b.t !== 'view' || b.kind !== 'draw' || !h) return h;

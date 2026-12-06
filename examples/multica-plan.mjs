@@ -65,18 +65,21 @@ process.stdin.on('data', (d) => { raw += d; }).on('end', async () => {
       if (l) labelIds.push({ id: l.id, name }); else missing.push(name);
     }
   }
-  const make = async (title, description, extra) => {
+  // onMade：工单一建好就调用（先报告，再加标签）；中途被停掉时，建好的这一个也已经写出去了
+  const make = async (title, description, extra, onMade) => {
     const args = ['issue', 'create', '--title', clip(title, 120) || 'Vibe Learning', '--description-stdin', '--status', 'backlog', '--output', 'json', ...(project ? ['--project', project] : []), ...(env.VL_MULTICA_PRIORITY ? ['--priority', env.VL_MULTICA_PRIORITY] : []), ...extra];
     const r = await mc(args, description);
     const j = json(r);
     if (r.code !== 0 || !j?.id) return { error: clip(r.err || r.out, 300) || 'multica issue create failed' };
+    const ident = String(j.identifier ?? j.number ?? j.id);
+    onMade?.({ id: j.id, ident });
     // 标签建好之后才能加；加不上的记下来，工单已经建了，不算失败
     for (const l of labelIds) {
       const lr = await mc(['issue', 'label', 'add', j.id, l.id]);
       if (lr.code !== 0) labelFails.push(`${String(j.identifier ?? j.id)}: ${l.name}`);
     }
     // 编号找不到就用 ID：重试要靠它去找父工单，不能是随便写的字
-    return { id: j.id, ident: String(j.identifier ?? j.number ?? j.id) };
+    return { id: j.id, ident };
   };
   const link = (ident) => (env.VL_MULTICA_ISSUE_URL && ident ? { url: env.VL_MULTICA_ISSUE_URL.replace('{id}', encodeURIComponent(ident)) } : {});
   const source = [context.page ? `Lesson: ${context.page}` : '', context.question ? `Question: ${clip(context.question, 500)}` : ''].filter(Boolean).join('\n');
@@ -88,18 +91,13 @@ process.stdin.on('data', (d) => { raw += d; }).on('end', async () => {
     parentId = j.id;
   } else {
     const outline = steps.map((s, i) => `${i + 1}. ${s.title}`).join('\n');
-    const p = await make(plan.goal, [`Goal: ${clip(plan.goal, 300)}`, outline && `Steps:\n${outline}`, source].filter(Boolean).join('\n\n'), []);
+    const p = await make(plan.goal, [`Goal: ${clip(plan.goal, 300)}`, outline && `Steps:\n${outline}`, source].filter(Boolean).join('\n\n'), [], (m) => { parentId = m.id; result.parent = m.ident; progress(); });
     if (p.error) return fail(p.error);
-    parentId = p.id;
-    result.parent = p.ident;
-    progress();
   }
   // 每一步一个子工单，--stage 是它的顺序（从 1 起）
   for (const s of todo) {
-    const c = await make(s.title, [s.check && `Done when: ${clip(s.check, 300)}`, source].filter(Boolean).join('\n\n'), ['--parent', parentId, '--stage', String(s.index + 1)]);
+    const c = await make(s.title, [s.check && `Done when: ${clip(s.check, 300)}`, source].filter(Boolean).join('\n\n'), ['--parent', parentId, '--stage', String(s.index + 1)], (m) => { result.steps.push({ index: s.index, note: m.ident, ...link(m.ident) }); progress(); });
     if (c.error) return fail(`step ${s.index + 1} "${clip(s.title, 40)}": ${c.error}`);
-    result.steps.push({ index: s.index, note: c.ident, ...link(c.ident) });
-    progress();
   }
   result.note = `Created ${result.steps.length} step(s) under ${result.parent}` + (missing.length ? `; labels not found: ${missing.join(', ')}` : '') + (labelFails.length ? `; could not add labels: ${labelFails.join(', ')}` : '');
   console.log(JSON.stringify(result));
